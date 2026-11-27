@@ -185,7 +185,7 @@ Observação sobre o WSL 2: o emulador Android roda mal dentro do WSL. Para test
 ### Ainda em aberto
 - Uso **offline** no celular (hoje fora do MVP; exige o app online)
 
-## 13. Visão de Longo Prazo (IA, Open Source e Monetização — Pós-MVP)
+## 13. Visão de Longo Prazo (IA e Monetização — Pós-MVP)
 
 > **Importante:** os itens abaixo são diretrizes futuras para orientar decisões arquiteturais desde já, mas **não devem ser implementados no MVP** sem solicitação explícita.
 
@@ -193,6 +193,7 @@ Observação sobre o WSL 2: o emulador Android roda mal dentro do WSL. Para test
   - Sempre acionar provedores de IA **pelo backend** (nunca expor API keys no app mobile).
   - Prever abstração de provedor (`AiProvider`) para permitir começar em planos gratuitos (ex.: Gemini API Free Tier, Groq, OpenRouter `:free`) e migrar depois para APIs pagas de baixo custo (ex.: DeepSeek) se necessário.
   - A IA interpreta linguagem natural e gera resumos com base em JSONs enxutos agregados pelo backend; **todo cálculo financeiro e validação de centavos permanece determinístico no backend**.
-- **Modelo Open Source + Monetização (Pós-validação):**
-  - Estratégia prevista: **Open-Core / SaaS Hospedado** ou **Freemium** (núcleo financeiro gratuito/auditável e recursos com custo operacional — como IA ou automações — em plano pago, ou conveniência hospedada nas lojas).
+- **Monetização e Abertura para Terceiros (Pós-validação):**
+  - Repositório mantido **privado** por enquanto (avaliação de eventual abertura de código apenas no futuro, se fizer sentido).
+  - Estratégia prevista: **SaaS / Freemium** (núcleo financeiro gratuito e recursos com custo operacional — como IA ou automações — em plano pago/assinatura).
   - Quando abrir para terceiros em produção, incluir obrigatoriamente: fluxo de recuperação de senha por e-mail, Política de Privacidade/Termos de Uso, **exclusão de conta e dados (LGPD / App Store)**, backups automáticos e rate limiting na API.
