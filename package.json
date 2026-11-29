@@ -1,0 +1,14 @@
+{
+  "name": "financas-pessoais",
+  "private": true,
+  "workspaces": [
+    "packages/shared",
+    "apps/mobile"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspace=@financas/shared && npm run typecheck --workspace=@financas/mobile",
+    "test": "npm test --workspace=@financas/shared && npm test --workspace=@financas/mobile",
+    "mobile:start": "npm run start --workspace=@financas/mobile",
+    "mobile:web": "npm run web --workspace=@financas/mobile"
+  }
+}
