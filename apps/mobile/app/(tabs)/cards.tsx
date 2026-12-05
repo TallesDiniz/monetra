@@ -1,20 +1,717 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  RefreshControl,
+  SafeAreaView,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaView, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  ApiError,
+  extractDigitsToCents,
+  formatCurrency,
+  formatInvoiceStatusPtBr,
+  formatMonthYearPtBr,
+  formatShortPtBrDate,
+  toYearMonth,
+  validateCreditCardForm,
+  type CreditCardFormErrors,
+  type CreditCardResponse,
+  type InvoiceDetailResponse,
+  type InvoiceItemResponse,
+} from '@financas/shared';
+import { creditCardsApi } from '../../services/api';
 
-export default function CardsPlaceholderScreen() {
+export default function CardsScreen() {
+  const router = useRouter();
+  const now = new Date();
+  const [year, setYear] = useState(now.getFullYear());
+  const [month, setMonth] = useState(now.getMonth() + 1);
+
+  const [cards, setCards] = useState<CreditCardResponse[]>([]);
+  const [selectedCardId, setSelectedCardId] = useState<number | null>(null);
+  const [invoice, setInvoice] = useState<InvoiceDetailResponse | null>(null);
+
+  const [isLoadingCards, setIsLoadingCards] = useState(true);
+  const [isLoadingInvoice, setIsLoadingInvoice] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [screenError, setScreenError] = useState<string | null>(null);
+
+  // Create / Edit Card modal state
+  const [cardModalOpen, setCardModalOpen] = useState(false);
+  const [editingCard, setEditingCard] = useState<CreditCardResponse | null>(null);
+  const [cardName, setCardName] = useState('');
+  const [cardLimitCents, setCardLimitCents] = useState(0);
+  const [closingDayText, setClosingDayText] = useState('10');
+  const [dueDayText, setDueDayText] = useState('17');
+  const [cardFormErrors, setCardFormErrors] = useState<CreditCardFormErrors>({});
+  const [cardModalError, setCardModalError] = useState<string | null>(null);
+  const [isSavingCard, setIsSavingCard] = useState(false);
+
+  // Invoice item action modal
+  const [selectedItem, setSelectedItem] = useState<InvoiceItemResponse | null>(null);
+  const [itemError, setItemError] = useState<string | null>(null);
+  const [isDeletingPurchase, setIsDeletingPurchase] = useState(false);
+
+  const selectedCard = cards.find((c) => c.id === selectedCardId) ?? null;
+
+  const fetchCards = useCallback(async () => {
+    setIsLoadingCards(true);
+    setScreenError(null);
+    try {
+      const list = await creditCardsApi.list(false);
+      setCards(list);
+      setSelectedCardId((prev) => {
+        if (prev !== null && list.some((c) => c.id === prev)) {
+          return prev;
+        }
+        return list.length > 0 ? list[0].id : null;
+      });
+    } catch (err) {
+      setScreenError(
+        err instanceof ApiError
+          ? err.message
+          : 'Não foi possível carregar os cartões.'
+      );
+    } finally {
+      setIsLoadingCards(false);
+    }
+  }, []);
+
+  const fetchInvoice = useCallback(
+    async (cardId: number, refreshing = false) => {
+      if (refreshing) {
+        setIsRefreshing(true);
+      } else {
+        setIsLoadingInvoice(true);
+      }
+      setScreenError(null);
+      try {
+        const data = await creditCardsApi.getInvoice(
+          cardId,
+          toYearMonth(year, month)
+        );
+        setInvoice(data);
+      } catch (err) {
+        setScreenError(
+          err instanceof ApiError
+            ? err.message
+            : 'Não foi possível carregar a fatura.'
+        );
+      } finally {
+        setIsLoadingInvoice(false);
+        setIsRefreshing(false);
+      }
+    },
+    [year, month]
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      void fetchCards();
+    }, [fetchCards])
+  );
+
+  useEffect(() => {
+    if (selectedCardId !== null) {
+      void fetchInvoice(selectedCardId, false);
+    } else {
+      setInvoice(null);
+    }
+  }, [selectedCardId, fetchInvoice]);
+
+  function openCreateCardModal() {
+    setEditingCard(null);
+    setCardName('');
+    setCardLimitCents(0);
+    setClosingDayText('10');
+    setDueDayText('17');
+    setCardFormErrors({});
+    setCardModalError(null);
+    setCardModalOpen(true);
+  }
+
+  function openEditCardModal(card: CreditCardResponse) {
+    setEditingCard(card);
+    setCardName(card.name);
+    setCardLimitCents(card.limitCents);
+    setClosingDayText(String(card.closingDay));
+    setDueDayText(String(card.dueDay));
+    setCardFormErrors({});
+    setCardModalError(null);
+    setCardModalOpen(true);
+  }
+
+  async function handleSaveCard() {
+    setCardModalError(null);
+    const closingDay = Number.parseInt(closingDayText, 10);
+    const dueDay = Number.parseInt(dueDayText, 10);
+
+    const errors = validateCreditCardForm({
+      name: cardName,
+      limitCents: cardLimitCents,
+      closingDay: Number.isNaN(closingDay) ? 0 : closingDay,
+      dueDay: Number.isNaN(dueDay) ? 0 : dueDay,
+    });
+    setCardFormErrors(errors);
+
+    if (Object.keys(errors).length > 0) {
+      return;
+    }
+
+    setIsSavingCard(true);
+    try {
+      const payload = {
+        name: cardName.trim(),
+        limitCents: cardLimitCents,
+        closingDay,
+        dueDay,
+      };
+      if (editingCard) {
+        const updated = await creditCardsApi.update(editingCard.id, payload);
+        setCards((prev) =>
+          prev.map((item) => (item.id === updated.id ? updated : item))
+        );
+      } else {
+        const created = await creditCardsApi.create(payload);
+        setCards((prev) => [...prev, created]);
+        setSelectedCardId(created.id);
+      }
+      setCardModalOpen(false);
+    } catch (err) {
+      setCardModalError(
+        err instanceof ApiError
+          ? err.message
+          : 'Não foi possível salvar o cartão.'
+      );
+    } finally {
+      setIsSavingCard(false);
+    }
+  }
+
+  async function handleArchiveCard(card: CreditCardResponse) {
+    setScreenError(null);
+    try {
+      await creditCardsApi.archive(card.id);
+      const remaining = cards.filter((item) => item.id !== card.id);
+      setCards(remaining);
+      setSelectedCardId(remaining.length > 0 ? remaining[0].id : null);
+    } catch (err) {
+      setScreenError(
+        err instanceof ApiError
+          ? err.message
+          : 'Não foi possível arquivar o cartão.'
+      );
+    }
+  }
+
+  async function handleDeletePurchase() {
+    if (!selectedItem || selectedCardId === null) {
+      return;
+    }
+    setIsDeletingPurchase(true);
+    setItemError(null);
+    try {
+      await creditCardsApi.deletePurchase(selectedCardId, selectedItem.purchaseId);
+      setSelectedItem(null);
+      await fetchInvoice(selectedCardId, false);
+    } catch (err) {
+      setItemError(
+        err instanceof ApiError
+          ? err.message
+          : 'Não foi possível excluir a compra.'
+      );
+    } finally {
+      setIsDeletingPurchase(false);
+    }
+  }
+
+  function handlePreviousMonth() {
+    if (month === 1) {
+      setMonth(12);
+      setYear((prev) => prev - 1);
+    } else {
+      setMonth((prev) => prev - 1);
+    }
+  }
+
+  function handleNextMonth() {
+    if (month === 12) {
+      setMonth(1);
+      setYear((prev) => prev + 1);
+    } else {
+      setMonth((prev) => prev + 1);
+    }
+  }
+
   return (
     <SafeAreaView className="flex-1 bg-brand-black">
       <StatusBar style="light" />
-      <View className="px-6 pt-8 pb-6">
-        <Text className="font-poppins-bold text-white text-2xl">Cartões</Text>
-      </View>
-      <View className="flex-1 bg-brand-surface rounded-t-[32px] px-6 pt-8">
-        <View className="bg-brand-card rounded-2xl p-5 border border-brand-border">
-          <Text className="font-poppins text-brand-muted text-sm">
-            Cartões de crédito, compras parceladas e faturas serão adicionados no Épico E4.
-          </Text>
+      <View className="flex-1 bg-brand-black">
+        <View className="px-6 pt-8 pb-6 bg-brand-black">
+          <View className="flex-row items-center justify-between">
+            <Text className="font-poppins-bold text-white text-2xl">
+              Cartões
+            </Text>
+            <Pressable
+              onPress={openCreateCardModal}
+              className="bg-white rounded-full px-4 py-2 active:opacity-80"
+            >
+              <Text className="font-poppins-semibold text-brand-black text-xs">
+                + Novo cartão
+              </Text>
+            </Pressable>
+          </View>
+
+          {cards.length > 0 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              className="mt-5"
+              contentContainerClassName="gap-2"
+            >
+              {cards.map((card) => {
+                const active = card.id === selectedCardId;
+                return (
+                  <Pressable
+                    key={card.id}
+                    onPress={() => setSelectedCardId(card.id)}
+                    className={
+                      active
+                        ? 'bg-white rounded-full px-4 py-2'
+                        : 'bg-neutral-900 border border-neutral-700 rounded-full px-4 py-2'
+                    }
+                  >
+                    <Text
+                      className={
+                        active
+                          ? 'font-poppins-semibold text-brand-black text-xs'
+                          : 'font-poppins text-neutral-300 text-xs'
+                      }
+                    >
+                      {card.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          ) : null}
+
+          {selectedCard ? (
+            <View className="mt-5 bg-neutral-900 rounded-2xl p-4 border border-neutral-800">
+              <View className="flex-row items-center justify-between">
+                <View>
+                  <Text className="font-poppins-semibold text-white text-base">
+                    {selectedCard.name}
+                  </Text>
+                  <Text className="font-poppins text-neutral-400 text-xs mt-0.5">
+                    Limite {formatCurrency(selectedCard.limitCents)} · Fecha dia{' '}
+                    {selectedCard.closingDay} · Vence dia {selectedCard.dueDay}
+                  </Text>
+                </View>
+
+                <View className="flex-row gap-2">
+                  <Pressable
+                    onPress={() => openEditCardModal(selectedCard)}
+                    className="w-9 h-9 rounded-full bg-neutral-800 items-center justify-center"
+                  >
+                    <Ionicons name="pencil-outline" size={16} color="#FFFFFF" />
+                  </Pressable>
+                  <Pressable
+                    onPress={() => void handleArchiveCard(selectedCard)}
+                    className="w-9 h-9 rounded-full bg-neutral-800 items-center justify-center"
+                  >
+                    <Ionicons name="archive-outline" size={16} color="#FFFFFF" />
+                  </Pressable>
+                </View>
+              </View>
+
+              <Pressable
+                onPress={() =>
+                  router.push({
+                    pathname: '/modals/new-transaction',
+                    params: {
+                      mode: 'card',
+                      cardId: String(selectedCard.id),
+                    },
+                  })
+                }
+                className="mt-4 bg-white rounded-full py-2.5 items-center active:opacity-80"
+              >
+                <Text className="font-poppins-semibold text-brand-black text-xs">
+                  + Lançar compra neste cartão
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </View>
+
+        <View className="flex-1 bg-brand-surface rounded-t-[32px] px-6 pt-6">
+          {isLoadingCards ? (
+            <View className="flex-1 items-center justify-center">
+              <ActivityIndicator size="large" color="#0A0A0A" />
+            </View>
+          ) : cards.length === 0 ? (
+            <View className="bg-brand-card rounded-2xl p-6 border border-brand-border items-center">
+              <Text className="font-poppins-semibold text-brand-black text-base">
+                Nenhum cartão cadastrado
+              </Text>
+              <Text className="font-poppins text-brand-muted text-xs text-center mt-1 mb-5">
+                Cadastre seus cartões de crédito para acompanhar compras
+                parceladas e faturas mensais.
+              </Text>
+              <Pressable
+                onPress={openCreateCardModal}
+                className="bg-brand-black rounded-full px-6 py-3"
+              >
+                <Text className="font-poppins-semibold text-white text-sm">
+                  Cadastrar primeiro cartão
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            <ScrollView
+              contentContainerClassName="pb-10"
+              refreshControl={
+                <RefreshControl
+                  refreshing={isRefreshing}
+                  onRefresh={() => {
+                    if (selectedCardId !== null) {
+                      void fetchInvoice(selectedCardId, true);
+                    }
+                  }}
+                  tintColor="#0A0A0A"
+                />
+              }
+            >
+              {screenError ? (
+                <View className="mb-4 rounded-2xl bg-neutral-200 border border-neutral-400 px-4 py-3">
+                  <Text className="font-poppins-medium text-brand-black text-xs">
+                    {screenError}
+                  </Text>
+                </View>
+              ) : null}
+
+              <View className="flex-row items-center justify-between mb-4">
+                <Pressable
+                  onPress={handlePreviousMonth}
+                  className="w-9 h-9 rounded-full bg-white border border-brand-border items-center justify-center"
+                >
+                  <Ionicons name="chevron-back" size={18} color="#0A0A0A" />
+                </Pressable>
+
+                <Text className="font-poppins-semibold text-brand-black text-base">
+                  Fatura · {formatMonthYearPtBr(year, month)}
+                </Text>
+
+                <Pressable
+                  onPress={handleNextMonth}
+                  className="w-9 h-9 rounded-full bg-white border border-brand-border items-center justify-center"
+                >
+                  <Ionicons name="chevron-forward" size={18} color="#0A0A0A" />
+                </Pressable>
+              </View>
+
+              {isLoadingInvoice || !invoice ? (
+                <View className="py-10 items-center">
+                  <ActivityIndicator color="#0A0A0A" />
+                </View>
+              ) : (
+                <>
+                  <View className="bg-brand-card rounded-2xl p-5 border border-brand-border mb-5">
+                    <View className="flex-row items-center justify-between">
+                      <Text className="font-poppins text-brand-muted text-xs">
+                        Total da fatura
+                      </Text>
+                      <View className="bg-brand-surface border border-brand-border rounded-full px-3 py-1">
+                        <Text className="font-poppins-medium text-brand-black text-xs">
+                          {formatInvoiceStatusPtBr(invoice.status)}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <Text className="font-poppins-bold text-brand-black text-3xl mt-1">
+                      {formatCurrency(invoice.totalAmountCents)}
+                    </Text>
+
+                    <Text className="font-poppins text-brand-muted text-xs mt-1">
+                      Fecha em {formatShortPtBrDate(invoice.closingDate)} · Vence
+                      em {formatShortPtBrDate(invoice.dueDate)}
+                    </Text>
+
+                    <View className="flex-row items-center justify-between mt-4 pt-4 border-t border-brand-border">
+                      <View>
+                        <Text className="font-poppins text-brand-muted text-xs">
+                          Já pago
+                        </Text>
+                        <Text className="font-poppins-semibold text-brand-black text-sm mt-0.5">
+                          {formatCurrency(invoice.paidAmountCents)}
+                        </Text>
+                      </View>
+                      <View className="items-end">
+                        <Text className="font-poppins text-brand-muted text-xs">
+                          Restante
+                        </Text>
+                        <Text className="font-poppins-semibold text-brand-black text-sm mt-0.5">
+                          {formatCurrency(invoice.remainingAmountCents)}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+
+                  <Text className="font-poppins-semibold text-brand-black text-sm mb-3">
+                    Lançamentos da fatura
+                  </Text>
+
+                  {invoice.items.length === 0 ? (
+                    <View className="bg-brand-card rounded-2xl p-5 border border-brand-border items-center">
+                      <Text className="font-poppins text-brand-muted text-xs text-center">
+                        Nenhuma compra lançada nesta fatura.
+                      </Text>
+                    </View>
+                  ) : (
+                    <View className="gap-3">
+                      {invoice.items.map((item) => (
+                        <Pressable
+                          key={item.installmentId}
+                          onPress={() => {
+                            setItemError(null);
+                            setSelectedItem(item);
+                          }}
+                          className="flex-row items-center bg-brand-card rounded-2xl px-4 py-3.5 border border-brand-border active:opacity-80"
+                        >
+                          <View className="w-11 h-11 rounded-xl bg-brand-surface border border-brand-border items-center justify-center mr-3.5">
+                            <Ionicons
+                              name="card-outline"
+                              size={18}
+                              color="#0A0A0A"
+                            />
+                          </View>
+
+                          <View className="flex-1 pr-3">
+                            <Text
+                              numberOfLines={1}
+                              className="font-poppins-semibold text-brand-black text-sm"
+                            >
+                              {item.description}
+                            </Text>
+                            <Text
+                              numberOfLines={1}
+                              className="font-poppins text-brand-muted text-xs mt-0.5"
+                            >
+                              {formatShortPtBrDate(item.purchaseDate)} ·{' '}
+                              {item.categoryName} · Parcela{' '}
+                              {item.installmentNumber}/{item.installmentCount}
+                            </Text>
+                          </View>
+
+                          <Text className="font-poppins-semibold text-brand-black text-sm">
+                            {formatCurrency(-item.amountCents)}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  )}
+                </>
+              )}
+            </ScrollView>
+          )}
         </View>
       </View>
+
+      {/* Modal Criar / Editar Cartão */}
+      <Modal
+        visible={cardModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!isSavingCard) {
+            setCardModalOpen(false);
+          }
+        }}
+      >
+        <View className="flex-1 bg-black/50 justify-center px-6">
+          <View className="bg-white rounded-3xl p-6 w-full max-w-md self-center">
+            <Text className="font-poppins-semibold text-brand-black text-lg mb-4">
+              {editingCard ? 'Editar cartão' : 'Novo cartão de crédito'}
+            </Text>
+
+            {cardModalError ? (
+              <Text className="font-poppins text-brand-black text-xs mb-3">
+                {cardModalError}
+              </Text>
+            ) : null}
+
+            <View className="gap-3">
+              <View>
+                <Text className="font-poppins-medium text-brand-black text-xs mb-1">
+                  Nome do cartão
+                </Text>
+                <TextInput
+                  value={cardName}
+                  onChangeText={setCardName}
+                  placeholder="Ex.: Nubank, Inter..."
+                  placeholderTextColor="#9CA3AF"
+                  className="bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins text-brand-black text-sm"
+                />
+                {cardFormErrors.name ? (
+                  <Text className="font-poppins text-neutral-700 text-xs mt-1">
+                    {cardFormErrors.name}
+                  </Text>
+                ) : null}
+              </View>
+
+              <View>
+                <Text className="font-poppins-medium text-brand-black text-xs mb-1">
+                  Limite
+                </Text>
+                <TextInput
+                  value={formatCurrency(cardLimitCents)}
+                  onChangeText={(txt) => setCardLimitCents(extractDigitsToCents(txt))}
+                  keyboardType="number-pad"
+                  className="bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins-semibold text-brand-black text-sm"
+                />
+                {cardFormErrors.limitCents ? (
+                  <Text className="font-poppins text-neutral-700 text-xs mt-1">
+                    {cardFormErrors.limitCents}
+                  </Text>
+                ) : null}
+              </View>
+
+              <View className="flex-row gap-3">
+                <View className="flex-1">
+                  <Text className="font-poppins-medium text-brand-black text-xs mb-1">
+                    Dia de fechamento
+                  </Text>
+                  <TextInput
+                    value={closingDayText}
+                    onChangeText={setClosingDayText}
+                    keyboardType="number-pad"
+                    maxLength={2}
+                    className="bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins text-brand-black text-sm"
+                  />
+                  {cardFormErrors.closingDay ? (
+                    <Text className="font-poppins text-neutral-700 text-xs mt-1">
+                      {cardFormErrors.closingDay}
+                    </Text>
+                  ) : null}
+                </View>
+
+                <View className="flex-1">
+                  <Text className="font-poppins-medium text-brand-black text-xs mb-1">
+                    Dia de vencimento
+                  </Text>
+                  <TextInput
+                    value={dueDayText}
+                    onChangeText={setDueDayText}
+                    keyboardType="number-pad"
+                    maxLength={2}
+                    className="bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins text-brand-black text-sm"
+                  />
+                  {cardFormErrors.dueDay ? (
+                    <Text className="font-poppins text-neutral-700 text-xs mt-1">
+                      {cardFormErrors.dueDay}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+            </View>
+
+            <View className="flex-row gap-3 mt-6">
+              <Pressable
+                onPress={() => setCardModalOpen(false)}
+                disabled={isSavingCard}
+                className="flex-1 bg-brand-surface border border-brand-border rounded-full py-3 items-center"
+              >
+                <Text className="font-poppins-medium text-brand-black text-sm">
+                  Cancelar
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => void handleSaveCard()}
+                disabled={isSavingCard}
+                className="flex-1 bg-brand-black rounded-full py-3 items-center"
+              >
+                {isSavingCard ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text className="font-poppins-semibold text-white text-sm">
+                    Salvar
+                  </Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal Detalhe / Excluir Compra da Fatura */}
+      <Modal
+        visible={selectedItem !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!isDeletingPurchase) {
+            setSelectedItem(null);
+          }
+        }}
+      >
+        <View className="flex-1 bg-black/50 justify-center px-6">
+          {selectedItem ? (
+            <View className="bg-white rounded-3xl p-6 w-full max-w-md self-center">
+              <Text className="font-poppins-semibold text-brand-black text-lg">
+                {selectedItem.description}
+              </Text>
+              <Text className="font-poppins text-brand-muted text-xs mt-1">
+                {formatShortPtBrDate(selectedItem.purchaseDate)} ·{' '}
+                {selectedItem.categoryName} · Parcela{' '}
+                {selectedItem.installmentNumber}/{selectedItem.installmentCount}
+              </Text>
+              <Text className="font-poppins-bold text-brand-black text-2xl mt-3 mb-5">
+                {formatCurrency(-selectedItem.amountCents)}
+              </Text>
+
+              {itemError ? (
+                <Text className="font-poppins text-brand-black text-xs mb-4">
+                  {itemError}
+                </Text>
+              ) : null}
+
+              <Pressable
+                onPress={() => void handleDeletePurchase()}
+                disabled={isDeletingPurchase}
+                className="bg-brand-black rounded-full py-3.5 items-center mb-3"
+              >
+                {isDeletingPurchase ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text className="font-poppins-semibold text-white text-sm">
+                    Excluir compra (todas as parcelas)
+                  </Text>
+                )}
+              </Pressable>
+
+              <Pressable
+                onPress={() => setSelectedItem(null)}
+                disabled={isDeletingPurchase}
+                className="py-2.5 items-center"
+              >
+                <Text className="font-poppins text-brand-muted text-sm">
+                  Fechar
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
