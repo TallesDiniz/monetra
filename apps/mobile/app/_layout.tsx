@@ -1,19 +1,50 @@
 import '../global.css';
 
+import { useEffect } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { Stack, useRouter, useSegments } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import {
+  useFonts,
   Poppins_400Regular,
   Poppins_500Medium,
   Poppins_600SemiBold,
   Poppins_700Bold,
-  useFonts,
 } from '@expo-google-fonts/poppins';
-import { Stack } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AuthProvider, useAuth } from '../contexts/AuthContext';
 
 void SplashScreen.preventAutoHideAsync();
+
+function RootNavigator() {
+  const { isAuthenticated, isHydrating } = useAuth();
+  const segments = useSegments();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (isHydrating) {
+      return;
+    }
+
+    const firstSegment = segments[0];
+    const inAuthGroup = firstSegment === '(auth)';
+
+    if (!isAuthenticated && !inAuthGroup) {
+      router.replace('/(auth)/login');
+    } else if (isAuthenticated && (inAuthGroup || !firstSegment)) {
+      router.replace('/(tabs)');
+    }
+  }, [isAuthenticated, isHydrating, segments, router]);
+
+  if (isHydrating) {
+    return (
+      <View className="flex-1 items-center justify-center bg-brand-black">
+        <ActivityIndicator size="large" color="#FFFFFF" />
+      </View>
+    );
+  }
+
+  return <Stack screenOptions={{ headerShown: false }} />;
+}
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -34,9 +65,8 @@ export default function RootLayout() {
   }
 
   return (
-    <SafeAreaProvider>
-      <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false }} />
-    </SafeAreaProvider>
+    <AuthProvider>
+      <RootNavigator />
+    </AuthProvider>
   );
 }
