@@ -3,6 +3,7 @@ import {
   createApiClient,
   createAuthApi,
   createCategoriesApi,
+  createTransactionsApi,
 } from '@financas/shared';
 import { getStoredAccessToken } from './session-storage';
 
@@ -16,3 +17,4 @@ export const apiClient = createApiClient({
 export const authApi = createAuthApi(apiClient);
 export const accountsApi = createAccountsApi(apiClient);
 export const categoriesApi = createCategoriesApi(apiClient);
+export const transactionsApi = createTransactionsApi(apiClient);

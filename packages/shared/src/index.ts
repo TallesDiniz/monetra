@@ -8,6 +8,16 @@ export type {
   RegisterFormErrors,
 } from './utils/auth-validation';
 export { validateCategoryName } from './utils/category-validation';
+export {
+  extractDigitsToCents,
+  getTodayIsoDate,
+  isValidIsoDate,
+  validateTransactionForm,
+} from './utils/transaction-validation';
+export type {
+  TransactionFormErrors,
+  TransactionFormInput,
+} from './utils/transaction-validation';
 export { ApiError, createApiClient } from './api/client';
 export type { ApiClientConfig, RequestOptions } from './api/client';
 export { createAuthApi } from './api/auth';
@@ -15,6 +25,7 @@ export type { ApiClient } from './api/auth';
 export { createAccountsApi } from './api/accounts';
 export { createCategoriesApi } from './api/categories';
 export type { ListCategoriesParams } from './api/categories';
+export { createTransactionsApi } from './api/transactions';
 export type {
   ApiErrorResponse,
   FieldErrorResponse,
@@ -38,3 +49,10 @@ export type {
   CreateCategoryRequest,
   UpdateCategoryRequest,
 } from './types/category';
+export type {
+  CreateTransactionRequest,
+  ListTransactionsParams,
+  TransactionResponse,
+  TransactionType,
+  UpdateTransactionRequest,
+} from './types/transaction';
