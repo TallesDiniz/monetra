@@ -1,4 +1,9 @@
-import { createApiClient, createAuthApi } from '@financas/shared';
+import {
+  createAccountsApi,
+  createApiClient,
+  createAuthApi,
+  createCategoriesApi,
+} from '@financas/shared';
 import { getStoredAccessToken } from './session-storage';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080';
@@ -9,3 +14,5 @@ export const apiClient = createApiClient({
 });
 
 export const authApi = createAuthApi(apiClient);
+export const accountsApi = createAccountsApi(apiClient);
+export const categoriesApi = createCategoriesApi(apiClient);
