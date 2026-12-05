@@ -22,6 +22,15 @@ export type {
   TransactionFormErrors,
   TransactionFormInput,
 } from './utils/transaction-validation';
+export {
+  formatInvoiceStatusPtBr,
+  toYearMonth,
+  validateCreditCardForm,
+} from './utils/card-validation';
+export type {
+  CreditCardFormErrors,
+  CreditCardFormInput,
+} from './utils/card-validation';
 export { ApiError, createApiClient } from './api/client';
 export type { ApiClientConfig, RequestOptions } from './api/client';
 export { createAuthApi } from './api/auth';
@@ -30,6 +39,7 @@ export { createAccountsApi } from './api/accounts';
 export { createCategoriesApi } from './api/categories';
 export type { ListCategoriesParams } from './api/categories';
 export { createTransactionsApi } from './api/transactions';
+export { createCreditCardsApi } from './api/cards';
 export type {
   ApiErrorResponse,
   FieldErrorResponse,
@@ -60,3 +70,16 @@ export type {
   TransactionType,
   UpdateTransactionRequest,
 } from './types/transaction';
+export type {
+  CardPurchaseResponse,
+  CreateCardPurchaseRequest,
+  CreateCreditCardRequest,
+  CreditCardResponse,
+  InstallmentSummaryResponse,
+  InvoiceDetailResponse,
+  InvoiceItemResponse,
+  InvoiceStatus,
+  OpenInvoiceSummaryResponse,
+  UpdateCardPurchaseRequest,
+  UpdateCreditCardRequest,
+} from './types/card';
