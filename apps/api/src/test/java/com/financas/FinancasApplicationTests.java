@@ -44,12 +44,12 @@ class FinancasApplicationTests {
     }
 
     @Test
-    void unknownRouteReturnsStandardizedNotFoundResponse() throws Exception {
+    void unauthenticatedProtectedRouteReturnsStandardizedUnauthorizedResponse() throws Exception {
         mockMvc.perform(get("/api/v1/unknown-route"))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.status").value(404))
-                .andExpect(jsonPath("$.error").value("RESOURCE_NOT_FOUND"))
-                .andExpect(jsonPath("$.message").value("Recurso não encontrado."))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.error").value("UNAUTHORIZED"))
+                .andExpect(jsonPath("$.message").value("Autenticação obrigatória ou token inválido."))
                 .andExpect(jsonPath("$.fieldErrors").isArray())
                 .andExpect(jsonPath("$.fieldErrors").isEmpty())
                 .andExpect(jsonPath("$.timestamp").isNotEmpty());
