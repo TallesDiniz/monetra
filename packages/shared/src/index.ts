@@ -1,5 +1,9 @@
 export { formatCurrency, parseCurrencyToCents } from './utils/currency';
 export {
+  formatMonthYearPtBr,
+  formatShortPtBrDate,
+} from './utils/date-format';
+export {
   validateLoginForm,
   validateRegisterForm,
 } from './utils/auth-validation';

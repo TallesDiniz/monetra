@@ -1,33 +1,360 @@
-import { Link } from 'expo-router';
+import { useCallback, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Modal,
+  Pressable,
+  RefreshControl,
+  SafeAreaView,
+  Text,
+  View,
+} from 'react-native';
+import { Link, useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Pressable, SafeAreaView, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  ApiError,
+  formatCurrency,
+  formatMonthYearPtBr,
+  formatShortPtBrDate,
+  type TransactionResponse,
+  type TransactionType,
+} from '@financas/shared';
+import { TransactionRow } from '../../components/TransactionRow';
+import { transactionsApi } from '../../services/api';
 
-export default function TransactionsPlaceholderScreen() {
+type TypeFilter = 'ALL' | TransactionType;
+
+export default function TransactionsScreen() {
+  const router = useRouter();
+  const now = new Date();
+  const [year, setYear] = useState(now.getFullYear());
+  const [month, setMonth] = useState(now.getMonth() + 1);
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>('ALL');
+
+  const [transactions, setTransactions] = useState<TransactionResponse[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [selectedTransaction, setSelectedTransaction] =
+    useState<TransactionResponse | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const fetchTransactions = useCallback(
+    async (refreshing = false) => {
+      if (refreshing) {
+        setIsRefreshing(true);
+      } else {
+        setIsLoading(true);
+      }
+      setLoadError(null);
+      try {
+        const list = await transactionsApi.list({
+          year,
+          month,
+          type: typeFilter === 'ALL' ? undefined : typeFilter,
+        });
+        setTransactions(list);
+      } catch (err) {
+        setLoadError(
+          err instanceof ApiError
+            ? err.message
+            : 'Não foi possível carregar as transações.'
+        );
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
+    },
+    [year, month, typeFilter]
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      void fetchTransactions(false);
+    }, [fetchTransactions])
+  );
+
+  function handlePreviousMonth() {
+    if (month === 1) {
+      setMonth(12);
+      setYear((prev) => prev - 1);
+    } else {
+      setMonth((prev) => prev - 1);
+    }
+  }
+
+  function handleNextMonth() {
+    if (month === 12) {
+      setMonth(1);
+      setYear((prev) => prev + 1);
+    } else {
+      setMonth((prev) => prev + 1);
+    }
+  }
+
+  function handleEdit(transaction: TransactionResponse) {
+    setSelectedTransaction(null);
+    router.push({
+      pathname: '/modals/new-transaction',
+      params: { transactionId: String(transaction.id) },
+    });
+  }
+
+  async function handleDelete() {
+    if (!selectedTransaction) {
+      return;
+    }
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      await transactionsApi.delete(selectedTransaction.id);
+      setTransactions((prev) =>
+        prev.filter((item) => item.id !== selectedTransaction.id)
+      );
+      setSelectedTransaction(null);
+    } catch (err) {
+      setDeleteError(
+        err instanceof ApiError
+          ? err.message
+          : 'Não foi possível excluir a transação.'
+      );
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
+  const totalIncomeCents = transactions
+    .filter((t) => t.type === 'INCOME')
+    .reduce((acc, t) => acc + t.amountCents, 0);
+
+  const totalExpenseCents = transactions
+    .filter((t) => t.type === 'EXPENSE')
+    .reduce((acc, t) => acc + t.amountCents, 0);
+
   return (
     <SafeAreaView className="flex-1 bg-brand-black">
       <StatusBar style="light" />
       <View className="flex-1 bg-brand-black">
-        <View className="px-6 pt-8 pb-6 flex-row items-center justify-between">
-          <Text className="font-poppins-bold text-white text-2xl">
-            Transações
-          </Text>
-          <Link href="/modals/new-transaction" asChild>
-            <Pressable className="bg-white rounded-full px-4 py-2">
-              <Text className="font-poppins-semibold text-brand-black text-xs">
-                + Nova
-              </Text>
-            </Pressable>
-          </Link>
-        </View>
-        <View className="flex-1 bg-brand-surface rounded-t-[32px] px-6 pt-8">
-          <View className="bg-brand-card rounded-2xl p-5 border border-brand-border">
-            <Text className="font-poppins text-brand-muted text-sm">
-              Use o botão "+ Nova" para registrar receitas e despesas. A listagem
-              completa com filtros entra na issue #13.
+        <View className="px-6 pt-8 pb-6 bg-brand-black">
+          <View className="flex-row items-center justify-between">
+            <Text className="font-poppins-bold text-white text-2xl">
+              Transações
             </Text>
+            <Link href="/modals/new-transaction" asChild>
+              <Pressable className="bg-white rounded-full px-4 py-2 active:opacity-80">
+                <Text className="font-poppins-semibold text-brand-black text-xs">
+                  + Nova
+                </Text>
+              </Pressable>
+            </Link>
+          </View>
+
+          <View className="flex-row items-center justify-between mt-5">
+            <Pressable
+              onPress={handlePreviousMonth}
+              className="w-9 h-9 rounded-full bg-neutral-900 items-center justify-center"
+            >
+              <Ionicons name="chevron-back" size={18} color="#FFFFFF" />
+            </Pressable>
+
+            <Text className="font-poppins-semibold text-white text-base">
+              {formatMonthYearPtBr(year, month)}
+            </Text>
+
+            <Pressable
+              onPress={handleNextMonth}
+              className="w-9 h-9 rounded-full bg-neutral-900 items-center justify-center"
+            >
+              <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />
+            </Pressable>
+          </View>
+
+          <View className="flex-row items-center justify-between mt-5">
+            <View className="flex-1 pr-4">
+              <Text className="font-poppins text-neutral-400 text-xs">
+                Receitas no mês
+              </Text>
+              <Text className="font-poppins-bold text-white text-lg mt-0.5">
+                {formatCurrency(totalIncomeCents)}
+              </Text>
+            </View>
+            <View className="w-px h-8 bg-neutral-700" />
+            <View className="flex-1 pl-4">
+              <Text className="font-poppins text-neutral-400 text-xs">
+                Despesas no mês
+              </Text>
+              <Text className="font-poppins-bold text-white text-lg mt-0.5">
+                {formatCurrency(-totalExpenseCents)}
+              </Text>
+            </View>
           </View>
         </View>
+
+        <View className="flex-1 bg-brand-surface rounded-t-[32px] px-6 pt-6">
+          <View className="flex-row bg-white rounded-full p-1 border border-brand-border mb-5">
+            {(
+              [
+                { key: 'ALL', label: 'Todas' },
+                { key: 'EXPENSE', label: 'Despesas' },
+                { key: 'INCOME', label: 'Receitas' },
+              ] as const
+            ).map((tab) => {
+              const active = typeFilter === tab.key;
+              return (
+                <Pressable
+                  key={tab.key}
+                  onPress={() => setTypeFilter(tab.key)}
+                  className={
+                    active
+                      ? 'flex-1 bg-brand-black rounded-full py-2 items-center'
+                      : 'flex-1 rounded-full py-2 items-center'
+                  }
+                >
+                  <Text
+                    className={
+                      active
+                        ? 'font-poppins-semibold text-white text-xs'
+                        : 'font-poppins text-brand-muted text-xs'
+                    }
+                  >
+                    {tab.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {isLoading ? (
+            <View className="flex-1 items-center justify-center">
+              <ActivityIndicator size="large" color="#0A0A0A" />
+            </View>
+          ) : loadError ? (
+            <View className="bg-brand-card rounded-2xl p-5 border border-brand-border">
+              <Text className="font-poppins text-brand-black text-sm mb-3">
+                {loadError}
+              </Text>
+              <Pressable
+                onPress={() => void fetchTransactions(false)}
+                className="self-start bg-brand-black rounded-full px-4 py-2"
+              >
+                <Text className="font-poppins-medium text-white text-xs">
+                  Tentar novamente
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            <FlatList
+              data={transactions}
+              keyExtractor={(item) => String(item.id)}
+              ItemSeparatorComponent={() => <View className="h-3" />}
+              contentContainerClassName="pb-10"
+              refreshControl={
+                <RefreshControl
+                  refreshing={isRefreshing}
+                  onRefresh={() => void fetchTransactions(true)}
+                  tintColor="#0A0A0A"
+                />
+              }
+              ListEmptyComponent={
+                <View className="bg-brand-card rounded-2xl p-6 border border-brand-border items-center">
+                  <Text className="font-poppins-semibold text-brand-black text-sm">
+                    Nenhuma transação encontrada
+                  </Text>
+                  <Text className="font-poppins text-brand-muted text-xs text-center mt-1">
+                    Toque em "+ Nova" para registrar sua primeira receita ou
+                    despesa neste mês.
+                  </Text>
+                </View>
+              }
+              renderItem={({ item }) => (
+                <TransactionRow
+                  transaction={item}
+                  onPress={(tx) => {
+                    setDeleteError(null);
+                    setSelectedTransaction(tx);
+                  }}
+                />
+              )}
+            />
+          )}
+        </View>
       </View>
+
+      <Modal
+        visible={selectedTransaction !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!isDeleting) {
+            setSelectedTransaction(null);
+          }
+        }}
+      >
+        <View className="flex-1 bg-black/50 justify-center px-6">
+          {selectedTransaction ? (
+            <View className="bg-white rounded-3xl p-6 w-full max-w-md self-center">
+              <Text className="font-poppins-semibold text-brand-black text-lg">
+                {selectedTransaction.description}
+              </Text>
+              <Text className="font-poppins text-brand-muted text-xs mt-1">
+                {formatShortPtBrDate(selectedTransaction.date)} ·{' '}
+                {selectedTransaction.categoryName} ·{' '}
+                {selectedTransaction.accountName}
+              </Text>
+              <Text className="font-poppins-bold text-brand-black text-2xl mt-3 mb-5">
+                {formatCurrency(
+                  selectedTransaction.type === 'EXPENSE'
+                    ? -selectedTransaction.amountCents
+                    : selectedTransaction.amountCents
+                )}
+              </Text>
+
+              {deleteError ? (
+                <Text className="font-poppins text-brand-black text-xs mb-4">
+                  {deleteError}
+                </Text>
+              ) : null}
+
+              <Pressable
+                onPress={() => handleEdit(selectedTransaction)}
+                disabled={isDeleting}
+                className="bg-brand-black rounded-full py-3.5 items-center mb-3"
+              >
+                <Text className="font-poppins-semibold text-white text-sm">
+                  Editar transação
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => void handleDelete()}
+                disabled={isDeleting}
+                className="bg-brand-surface border border-brand-border rounded-full py-3.5 items-center mb-3"
+              >
+                {isDeleting ? (
+                  <ActivityIndicator color="#0A0A0A" />
+                ) : (
+                  <Text className="font-poppins-medium text-brand-black text-sm">
+                    Excluir transação
+                  </Text>
+                )}
+              </Pressable>
+
+              <Pressable
+                onPress={() => setSelectedTransaction(null)}
+                disabled={isDeleting}
+                className="py-2.5 items-center"
+              >
+                <Text className="font-poppins text-brand-muted text-sm">
+                  Cancelar
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
