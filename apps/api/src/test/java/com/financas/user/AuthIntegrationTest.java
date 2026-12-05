@@ -244,4 +244,154 @@ class AuthIntegrationTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("UNAUTHORIZED"));
     }
+
+    @Test
+    void changePasswordUpdatesHashIncrementsTokenVersionAndInvalidatesPreviousTokens() throws Exception {
+        String registerPayload = objectMapper.writeValueAsString(new RegisterRequest(
+                "Lucas Mendes",
+                "lucas@example.com",
+                "SenhaAntiga123"
+        ));
+        MvcResult registerResult = mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(registerPayload))
+                .andExpect(status().isCreated())
+                .andReturn();
+        AuthResponse firstSession = objectMapper.readValue(
+                registerResult.getResponse().getContentAsString(),
+                AuthResponse.class
+        );
+
+        String loginPayload = objectMapper.writeValueAsString(new LoginRequest(
+                "lucas@example.com",
+                "SenhaAntiga123"
+        ));
+        MvcResult loginResult = mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginPayload))
+                .andExpect(status().isOk())
+                .andReturn();
+        AuthResponse secondSession = objectMapper.readValue(
+                loginResult.getResponse().getContentAsString(),
+                AuthResponse.class
+        );
+
+        String changePayload = objectMapper.writeValueAsString(new ChangePasswordRequest(
+                "SenhaAntiga123",
+                "SenhaNova456"
+        ));
+        MvcResult changeResult = mockMvc.perform(post("/api/v1/auth/change-password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + firstSession.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(changePayload))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("financas_token=")))
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andReturn();
+        AuthResponse refreshedSession = objectMapper.readValue(
+                changeResult.getResponse().getContentAsString(),
+                AuthResponse.class
+        );
+
+        User updatedUser = userRepository.findById(firstSession.user().id()).orElseThrow();
+        assertThat(updatedUser.getTokenVersion()).isEqualTo(2);
+        assertThat(passwordEncoder.matches("SenhaNova456", updatedUser.getPasswordHash())).isTrue();
+
+        // Both tokens issued before the password change must now return 401
+        mockMvc.perform(get("/api/v1/unknown-route")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + firstSession.accessToken()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("UNAUTHORIZED"));
+
+        mockMvc.perform(get("/api/v1/unknown-route")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + secondSession.accessToken()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("UNAUTHORIZED"));
+
+        // New token issued after change-password is valid (passes security filter -> 404)
+        mockMvc.perform(get("/api/v1/unknown-route")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + refreshedSession.accessToken()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("RESOURCE_NOT_FOUND"));
+
+        // Old password no longer works on login; new password works
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginPayload))
+                .andExpect(status().isUnauthorized());
+
+        String newLoginPayload = objectMapper.writeValueAsString(new LoginRequest(
+                "lucas@example.com",
+                "SenhaNova456"
+        ));
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(newLoginPayload))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void changePasswordRejectsUnauthenticatedWrongCurrentSamePasswordAndInvalidInput() throws Exception {
+        String registerPayload = objectMapper.writeValueAsString(new RegisterRequest(
+                "Beatriz Costa",
+                "beatriz@example.com",
+                "SenhaAtual123"
+        ));
+        MvcResult registerResult = mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(registerPayload))
+                .andExpect(status().isCreated())
+                .andReturn();
+        AuthResponse session = objectMapper.readValue(
+                registerResult.getResponse().getContentAsString(),
+                AuthResponse.class
+        );
+
+        String validChangePayload = objectMapper.writeValueAsString(new ChangePasswordRequest(
+                "SenhaAtual123",
+                "NovaSenha456"
+        ));
+        mockMvc.perform(post("/api/v1/auth/change-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validChangePayload))
+                .andExpect(status().isUnauthorized());
+
+        String wrongCurrentPayload = objectMapper.writeValueAsString(new ChangePasswordRequest(
+                "SenhaErrada999",
+                "NovaSenha456"
+        ));
+        mockMvc.perform(post("/api/v1/auth/change-password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + session.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(wrongCurrentPayload))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error").value("BUSINESS_RULE_VIOLATION"))
+                .andExpect(jsonPath("$.message").value("A senha atual informada está incorreta."));
+
+        String samePasswordPayload = objectMapper.writeValueAsString(new ChangePasswordRequest(
+                "SenhaAtual123",
+                "SenhaAtual123"
+        ));
+        mockMvc.perform(post("/api/v1/auth/change-password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + session.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(samePasswordPayload))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error").value("BUSINESS_RULE_VIOLATION"))
+                .andExpect(jsonPath("$.message").value("A nova senha deve ser diferente da senha atual."));
+
+        String shortNewPasswordPayload = objectMapper.writeValueAsString(new ChangePasswordRequest(
+                "SenhaAtual123",
+                "123"
+        ));
+        mockMvc.perform(post("/api/v1/auth/change-password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + session.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(shortNewPasswordPayload))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"));
+
+        User unchangedUser = userRepository.findById(session.user().id()).orElseThrow();
+        assertThat(unchangedUser.getTokenVersion()).isEqualTo(1);
+    }
 }
