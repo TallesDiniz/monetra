@@ -5,6 +5,7 @@ import com.financas.account.AccountRepository;
 import com.financas.category.Category;
 import com.financas.category.CategoryRepository;
 import com.financas.category.CategoryType;
+import com.financas.exception.BusinessException;
 import com.financas.exception.ConflictException;
 import com.financas.exception.UnauthorizedException;
 import com.financas.security.JwtService;
@@ -91,6 +92,27 @@ public class AuthService {
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new UnauthorizedException("E-mail ou senha inválidos.");
         }
+
+        return buildAuthResponse(user);
+    }
+
+    @Transactional
+    public AuthResponse changePassword(Long userId, ChangePasswordRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UnauthorizedException("Autenticação obrigatória ou token inválido."));
+
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            throw new BusinessException("A senha atual informada está incorreta.");
+        }
+
+        if (passwordEncoder.matches(request.newPassword(), user.getPasswordHash())) {
+            throw new BusinessException("A nova senha deve ser diferente da senha atual.");
+        }
+
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        user.incrementTokenVersion(now);
+        userRepository.save(user);
 
         return buildAuthResponse(user);
     }
