@@ -14,15 +14,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class CategoryService {
 
     private final CategoryRepository categoryRepository;
-    private final CategoryUsagePort usagePort;
+    private final List<CategoryUsagePort> usagePorts;
     private final Clock clock;
 
     public CategoryService(
             CategoryRepository categoryRepository,
-            CategoryUsagePort usagePort,
+            List<CategoryUsagePort> usagePorts,
             Clock clock) {
         this.categoryRepository = categoryRepository;
-        this.usagePort = usagePort;
+        this.usagePorts = usagePorts;
         this.clock = clock;
     }
 
@@ -87,7 +87,9 @@ public class CategoryService {
     @Transactional
     public void delete(Long userId, Long categoryId) {
         Category category = getOwnedCategory(userId, categoryId);
-        if (usagePort.hasHistory(userId, category.getId())) {
+        boolean hasHistory = usagePorts.stream()
+                .anyMatch(port -> port.hasHistory(userId, category.getId()));
+        if (hasHistory) {
             throw new BusinessException(
                     "Esta categoria possui histórico de movimentações e não pode ser excluída. Arquive-a para preservar os relatórios."
             );
