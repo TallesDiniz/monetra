@@ -44,3 +44,4 @@ app:
     expiration-seconds: ${JWT_EXPIRATION_SECONDS:604800}
     cookie-name: ${JWT_COOKIE_NAME:financas_token}
     cookie-secure: ${JWT_COOKIE_SECURE:false}
+    cookie-same-site: ${JWT_COOKIE_SAME_SITE:}

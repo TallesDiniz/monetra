@@ -1,7 +1,7 @@
 import '../global.css';
 
 import { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import {
@@ -66,7 +66,18 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
-      <RootNavigator />
+      {Platform.OS === 'web' ? (
+        <View className="flex-1 bg-neutral-950 items-center justify-center">
+          <View
+            style={{ maxWidth: 520, width: '100%', height: '100%' }}
+            className="flex-1 bg-brand-black overflow-hidden border-x border-neutral-800"
+          >
+            <RootNavigator />
+          </View>
+        </View>
+      ) : (
+        <RootNavigator />
+      )}
     </AuthProvider>
   );
 }

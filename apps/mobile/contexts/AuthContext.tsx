@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { Platform } from 'react-native';
 import type {
   ChangePasswordRequest,
   LoginRequest,
@@ -44,6 +45,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     async function hydrate() {
       const storedUser = await loadStoredUser();
+      if (Platform.OS === 'web') {
+        try {
+          const freshUser = await authApi.getProfile();
+          if (active) {
+            await updateStoredUser(freshUser);
+            setUser(freshUser);
+            setIsHydrating(false);
+          }
+          return;
+        } catch {
+          await clearSession();
+          if (active) {
+            setUser(null);
+            setIsHydrating(false);
+          }
+          return;
+        }
+      }
+
       if (active) {
         setUser(storedUser);
         setIsHydrating(false);
@@ -83,6 +103,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    try {
+      await authApi.logout();
+    } catch {
+      // Always clear local session even if API is unreachable
+    }
     await clearSession();
     setUser(null);
   }, []);
