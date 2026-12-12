@@ -10,6 +10,12 @@ public interface InvoicePaymentRepository extends JpaRepository<InvoicePayment, 
 
     List<InvoicePayment> findAllByUserIdAndInvoiceIdOrderByPaymentDateAscIdAsc(Long userId, Long invoiceId);
 
+    List<InvoicePayment> findAllByUserIdAndPaymentDateBetweenOrderByPaymentDateAscIdAsc(
+            Long userId,
+            LocalDate startDate,
+            LocalDate endDate
+    );
+
     boolean existsByUserIdAndAccountId(Long userId, Long accountId);
 
     @Query("""
