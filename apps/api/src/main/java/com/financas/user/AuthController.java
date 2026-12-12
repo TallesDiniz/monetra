@@ -55,12 +55,20 @@ public class AuthController {
                 .body(response);
     }
 
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout() {
+        ResponseCookie clearedCookie = buildAuthCookie("", 0L);
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, clearedCookie.toString())
+                .build();
+    }
+
     private ResponseCookie buildAuthCookie(String token, long maxAgeSeconds) {
         return ResponseCookie.from(jwtProperties.cookieName(), token)
                 .httpOnly(true)
                 .secure(jwtProperties.cookieSecure())
                 .path("/")
-                .sameSite("Lax")
+                .sameSite(jwtProperties.cookieSameSite())
                 .maxAge(Duration.ofSeconds(maxAgeSeconds))
                 .build();
     }
