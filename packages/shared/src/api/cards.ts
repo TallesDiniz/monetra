@@ -3,8 +3,10 @@ import type {
   CardPurchaseResponse,
   CreateCardPurchaseRequest,
   CreateCreditCardRequest,
+  CreateInvoicePaymentRequest,
   CreditCardResponse,
   InvoiceDetailResponse,
+  InvoicePaymentResponse,
   OpenInvoiceSummaryResponse,
   UpdateCardPurchaseRequest,
   UpdateCreditCardRequest,
@@ -45,5 +47,14 @@ export function createCreditCardsApi(client: ApiClient) {
       ),
     listOpenInvoices: () =>
       client.get<OpenInvoiceSummaryResponse[]>('/api/v1/invoices/open'),
+    payInvoice: (invoiceId: number, payload: CreateInvoicePaymentRequest) =>
+      client.post<InvoicePaymentResponse>(
+        `/api/v1/invoices/${invoiceId}/payments`,
+        payload
+      ),
+    listInvoicePayments: (invoiceId: number) =>
+      client.get<InvoicePaymentResponse[]>(
+        `/api/v1/invoices/${invoiceId}/payments`
+      ),
   };
 }

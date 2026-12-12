@@ -2,6 +2,7 @@ import {
   formatInvoiceStatusPtBr,
   toYearMonth,
   validateCreditCardForm,
+  validateInvoicePaymentForm,
 } from '../utils/card-validation';
 
 describe('card-validation', () => {
@@ -36,5 +37,53 @@ describe('card-validation', () => {
     expect(formatInvoiceStatusPtBr('PAID')).toBe('Paga');
     expect(toYearMonth(2027, 3)).toBe('2027-03');
     expect(toYearMonth(2027, 11)).toBe('2027-11');
+  });
+
+  it('validates invoice payment form for full, partial and invalid inputs', () => {
+    // Full payment
+    expect(
+      validateInvoicePaymentForm({
+        accountId: 1,
+        amountCents: 10000,
+        remainingAmountCents: 10000,
+        paymentDate: '2027-05-05',
+      })
+    ).toEqual({});
+
+    // Partial payment
+    expect(
+      validateInvoicePaymentForm({
+        accountId: 1,
+        amountCents: 3333,
+        remainingAmountCents: 10000,
+        paymentDate: '2027-05-05',
+      })
+    ).toEqual({});
+
+    // Overpayment rejected (RN07)
+    expect(
+      validateInvoicePaymentForm({
+        accountId: 1,
+        amountCents: 10001,
+        remainingAmountCents: 10000,
+        paymentDate: '2027-05-05',
+      })
+    ).toEqual({
+      amountCents: 'O valor não pode exceder o saldo restante da fatura.',
+    });
+
+    // Missing account, zero amount, invalid date
+    expect(
+      validateInvoicePaymentForm({
+        accountId: null,
+        amountCents: 0,
+        remainingAmountCents: 10000,
+        paymentDate: '2027-02-30',
+      })
+    ).toEqual({
+      accountId: 'Selecione a conta de pagamento.',
+      amountCents: 'Informe um valor maior que zero.',
+      paymentDate: 'Informe uma data válida no formato AAAA-MM-DD.',
+    });
   });
 });

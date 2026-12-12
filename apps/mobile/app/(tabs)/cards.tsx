@@ -26,6 +26,7 @@ import {
   type CreditCardResponse,
   type InvoiceDetailResponse,
   type InvoiceItemResponse,
+  type InvoicePaymentResponse,
 } from '@financas/shared';
 import { creditCardsApi } from '../../services/api';
 
@@ -38,6 +39,9 @@ export default function CardsScreen() {
   const [cards, setCards] = useState<CreditCardResponse[]>([]);
   const [selectedCardId, setSelectedCardId] = useState<number | null>(null);
   const [invoice, setInvoice] = useState<InvoiceDetailResponse | null>(null);
+  const [invoicePayments, setInvoicePayments] = useState<
+    InvoicePaymentResponse[]
+  >([]);
 
   const [isLoadingCards, setIsLoadingCards] = useState(true);
   const [isLoadingInvoice, setIsLoadingInvoice] = useState(false);
@@ -99,6 +103,14 @@ export default function CardsScreen() {
           toYearMonth(year, month)
         );
         setInvoice(data);
+        if (data.invoiceId !== null) {
+          const payments = await creditCardsApi.listInvoicePayments(
+            data.invoiceId
+          );
+          setInvoicePayments(payments);
+        } else {
+          setInvoicePayments([]);
+        }
       } catch (err) {
         setScreenError(
           err instanceof ApiError
@@ -116,7 +128,10 @@ export default function CardsScreen() {
   useFocusEffect(
     useCallback(() => {
       void fetchCards();
-    }, [fetchCards])
+      if (selectedCardId !== null) {
+        void fetchInvoice(selectedCardId, false);
+      }
+    }, [fetchCards, fetchInvoice, selectedCardId])
   );
 
   useEffect(() => {
@@ -124,6 +139,7 @@ export default function CardsScreen() {
       void fetchInvoice(selectedCardId, false);
     } else {
       setInvoice(null);
+      setInvoicePayments([]);
     }
   }, [selectedCardId, fetchInvoice]);
 
@@ -464,6 +480,37 @@ export default function CardsScreen() {
                         </Text>
                       </View>
                     </View>
+
+                    {invoice.invoiceId !== null &&
+                    invoice.remainingAmountCents > 0 ? (
+                      <Pressable
+                        onPress={() =>
+                          router.push({
+                            pathname: '/modals/pay-invoice',
+                            params: {
+                              invoiceId: String(invoice.invoiceId),
+                              cardName: invoice.creditCardName,
+                              yearMonth: invoice.yearMonth,
+                              totalAmountCents: String(
+                                invoice.totalAmountCents
+                              ),
+                              paidAmountCents: String(invoice.paidAmountCents),
+                              remainingAmountCents: String(
+                                invoice.remainingAmountCents
+                              ),
+                              dueDate: invoice.dueDate,
+                            },
+                          })
+                        }
+                        className="mt-4 bg-brand-black rounded-full py-3 items-center active:opacity-80"
+                      >
+                        <Text className="font-poppins-semibold text-white text-xs">
+                          {invoice.status === 'PARTIAL'
+                            ? 'Pagar restante da fatura'
+                            : 'Pagar fatura'}
+                        </Text>
+                      </Pressable>
+                    ) : null}
                   </View>
 
                   <Text className="font-poppins-semibold text-brand-black text-sm mb-3">
@@ -519,6 +566,47 @@ export default function CardsScreen() {
                       ))}
                     </View>
                   )}
+
+                  {invoicePayments.length > 0 ? (
+                    <View className="mt-6">
+                      <Text className="font-poppins-semibold text-brand-black text-sm mb-3">
+                        Pagamentos registrados
+                      </Text>
+                      <View className="gap-3">
+                        {invoicePayments.map((payment) => (
+                          <View
+                            key={payment.id}
+                            className="flex-row items-center bg-brand-card rounded-2xl px-4 py-3.5 border border-brand-border"
+                          >
+                            <View className="w-11 h-11 rounded-xl bg-brand-surface border border-brand-border items-center justify-center mr-3.5">
+                              <Ionicons
+                                name="checkmark-done-outline"
+                                size={18}
+                                color="#0A0A0A"
+                              />
+                            </View>
+                            <View className="flex-1 pr-3">
+                              <Text
+                                numberOfLines={1}
+                                className="font-poppins-semibold text-brand-black text-sm"
+                              >
+                                {payment.accountName}
+                              </Text>
+                              <Text
+                                numberOfLines={1}
+                                className="font-poppins text-brand-muted text-xs mt-0.5"
+                              >
+                                Pago em {formatShortPtBrDate(payment.paymentDate)}
+                              </Text>
+                            </View>
+                            <Text className="font-poppins-semibold text-brand-black text-sm">
+                              {formatCurrency(payment.amountCents)}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  ) : null}
                 </>
               )}
             </ScrollView>
