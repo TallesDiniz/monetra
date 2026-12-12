@@ -32,6 +32,21 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     );
 
     @Query("""
+            SELECT COALESCE(SUM(t.amountCents), 0)
+            FROM Transaction t
+            WHERE t.userId = :userId
+              AND t.type = :type
+              AND t.date >= :startDate
+              AND t.date <= :endDate
+            """)
+    long sumAmountCentsByUserIdAndTypeAndDateBetween(
+            @Param("userId") Long userId,
+            @Param("type") TransactionType type,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
+
+    @Query("""
             SELECT t FROM Transaction t
             WHERE t.userId = :userId
               AND (:startDate IS NULL OR t.date >= :startDate)

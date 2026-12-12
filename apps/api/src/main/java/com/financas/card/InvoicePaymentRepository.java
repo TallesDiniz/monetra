@@ -1,5 +1,6 @@
 package com.financas.card;
 
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -39,5 +40,18 @@ public interface InvoicePaymentRepository extends JpaRepository<InvoicePayment, 
     long sumAmountCentsByUserIdAndAccountId(
             @Param("userId") Long userId,
             @Param("accountId") Long accountId
+    );
+
+    @Query("""
+            SELECT COALESCE(SUM(p.amountCents), 0)
+            FROM InvoicePayment p
+            WHERE p.userId = :userId
+              AND p.paymentDate >= :startDate
+              AND p.paymentDate <= :endDate
+            """)
+    long sumAmountCentsByUserIdAndPaymentDateBetween(
+            @Param("userId") Long userId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
     );
 }
