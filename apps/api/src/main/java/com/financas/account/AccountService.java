@@ -12,15 +12,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class AccountService {
 
     private final AccountRepository accountRepository;
-    private final AccountMovementPort movementPort;
+    private final List<AccountMovementPort> movementPorts;
     private final Clock clock;
 
     public AccountService(
             AccountRepository accountRepository,
-            AccountMovementPort movementPort,
+            List<AccountMovementPort> movementPorts,
             Clock clock) {
         this.accountRepository = accountRepository;
-        this.movementPort = movementPort;
+        this.movementPorts = movementPorts;
         this.clock = clock;
     }
 
@@ -79,7 +79,9 @@ public class AccountService {
     @Transactional
     public void delete(Long userId, Long accountId) {
         Account account = getOwnedAccount(userId, accountId);
-        if (movementPort.hasMovements(userId, account.getId())) {
+        boolean hasMovements = movementPorts.stream()
+                .anyMatch(port -> port.hasMovements(userId, account.getId()));
+        if (hasMovements) {
             throw new BusinessException(
                     "Esta conta possui movimentações e não pode ser excluída. Arquive-a para preservar o histórico."
             );
@@ -93,7 +95,10 @@ public class AccountService {
     }
 
     private AccountResponse toResponse(Long userId, Account account) {
-        long netMovementsCents = movementPort.getNetMovementsCents(userId, account.getId());
+        long netMovementsCents = 0L;
+        for (AccountMovementPort port : movementPorts) {
+            netMovementsCents = Math.addExact(netMovementsCents, port.getNetMovementsCents(userId, account.getId()));
+        }
         long currentBalanceCents = Math.addExact(account.getInitialBalanceCents(), netMovementsCents);
         return AccountResponse.from(account, currentBalanceCents);
     }
