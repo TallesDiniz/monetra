@@ -4,6 +4,9 @@ import com.financas.account.Account;
 import com.financas.account.AccountRepository;
 import com.financas.account.AccountResponse;
 import com.financas.account.AccountService;
+import com.financas.card.InvoicePayment;
+import com.financas.card.InvoicePaymentAllocation;
+import com.financas.card.InvoicePaymentAllocationRepository;
 import com.financas.card.InvoicePaymentRepository;
 import com.financas.card.InvoiceService;
 import com.financas.card.OpenInvoiceSummaryResponse;
@@ -17,6 +20,9 @@ import com.financas.transaction.TransactionType;
 import java.math.BigInteger;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -27,12 +33,17 @@ import org.springframework.transaction.annotation.Transactional;
 public class AnalyticsService {
 
     private static final int RECENT_TRANSACTIONS_LIMIT = 10;
+    private static final String[] MONTH_LABELS_PT_BR = {
+            "Jan", "Fev", "Mar", "Abr", "Mai", "Jun",
+            "Jul", "Ago", "Set", "Out", "Nov", "Dez"
+    };
 
     private final AccountService accountService;
     private final AccountRepository accountRepository;
     private final CategoryRepository categoryRepository;
     private final TransactionRepository transactionRepository;
     private final InvoicePaymentRepository invoicePaymentRepository;
+    private final InvoicePaymentAllocationRepository invoicePaymentAllocationRepository;
     private final InvoiceService invoiceService;
 
     public AnalyticsService(
@@ -41,12 +52,14 @@ public class AnalyticsService {
             CategoryRepository categoryRepository,
             TransactionRepository transactionRepository,
             InvoicePaymentRepository invoicePaymentRepository,
+            InvoicePaymentAllocationRepository invoicePaymentAllocationRepository,
             InvoiceService invoiceService) {
         this.accountService = accountService;
         this.accountRepository = accountRepository;
         this.categoryRepository = categoryRepository;
         this.transactionRepository = transactionRepository;
         this.invoicePaymentRepository = invoicePaymentRepository;
+        this.invoicePaymentAllocationRepository = invoicePaymentAllocationRepository;
         this.invoiceService = invoiceService;
     }
 
@@ -135,6 +148,174 @@ public class AnalyticsService {
                 openInvoices,
                 recentTransactions
         );
+    }
+
+    @Transactional(readOnly = true)
+    public BalanceAnalyticsResponse getBalance(
+            Long userId,
+            AnalyticsPeriod period,
+            int year,
+            Integer month) {
+
+        DateRange range = resolveDateRange(period, year, month);
+
+        List<Transaction> transactions = transactionRepository.findFiltered(
+                userId,
+                range.startDate(),
+                range.endDate(),
+                null,
+                null,
+                null
+        );
+        List<InvoicePayment> invoicePayments = invoicePaymentRepository
+                .findAllByUserIdAndPaymentDateBetweenOrderByPaymentDateAscIdAsc(
+                        userId,
+                        range.startDate(),
+                        range.endDate()
+                );
+
+        int bucketCount;
+        String[] labels;
+        if (period == AnalyticsPeriod.YEAR) {
+            bucketCount = 12;
+            labels = MONTH_LABELS_PT_BR;
+        } else {
+            int daysInMonth = range.endDate().getDayOfMonth();
+            bucketCount = daysInMonth > 28 ? 5 : 4;
+            labels = new String[bucketCount];
+            for (int i = 0; i < bucketCount; i++) {
+                labels[i] = "Sem " + (i + 1);
+            }
+        }
+
+        long[] incomeBuckets = new long[bucketCount];
+        long[] expenseBuckets = new long[bucketCount];
+        long totalIncomeCents = 0L;
+        long totalExpenseCents = 0L;
+
+        for (Transaction tx : transactions) {
+            int index = resolveBucketIndex(period, tx.getDate(), bucketCount);
+            if (tx.getType() == TransactionType.INCOME) {
+                incomeBuckets[index] = Math.addExact(incomeBuckets[index], tx.getAmountCents());
+                totalIncomeCents = Math.addExact(totalIncomeCents, tx.getAmountCents());
+            } else {
+                expenseBuckets[index] = Math.addExact(expenseBuckets[index], tx.getAmountCents());
+                totalExpenseCents = Math.addExact(totalExpenseCents, tx.getAmountCents());
+            }
+        }
+
+        // RN03: credit card expenses enter charts on the invoice payment date
+        for (InvoicePayment payment : invoicePayments) {
+            int index = resolveBucketIndex(period, payment.getPaymentDate(), bucketCount);
+            expenseBuckets[index] = Math.addExact(expenseBuckets[index], payment.getAmountCents());
+            totalExpenseCents = Math.addExact(totalExpenseCents, payment.getAmountCents());
+        }
+
+        List<BalanceBucketResponse> buckets = new ArrayList<>(bucketCount);
+        for (int i = 0; i < bucketCount; i++) {
+            buckets.add(new BalanceBucketResponse(labels[i], incomeBuckets[i], expenseBuckets[i]));
+        }
+
+        long netBalanceCents = Math.subtractExact(totalIncomeCents, totalExpenseCents);
+
+        return new BalanceAnalyticsResponse(
+                period,
+                year,
+                period == AnalyticsPeriod.MONTH ? month : null,
+                totalIncomeCents,
+                totalExpenseCents,
+                netBalanceCents,
+                buckets
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public CategoryAnalyticsResponse getByCategory(
+            Long userId,
+            AnalyticsPeriod period,
+            int year,
+            Integer month,
+            TransactionType type) {
+
+        DateRange range = resolveDateRange(period, year, month);
+        TransactionType effectiveType = type != null ? type : TransactionType.EXPENSE;
+
+        Map<Long, Long> totalsByCategory = new HashMap<>();
+        long totalAmountCents = 0L;
+
+        List<Transaction> transactions = transactionRepository.findFiltered(
+                userId,
+                range.startDate(),
+                range.endDate(),
+                effectiveType,
+                null,
+                null
+        );
+        for (Transaction tx : transactions) {
+            totalsByCategory.merge(tx.getCategoryId(), tx.getAmountCents(), Math::addExact);
+            totalAmountCents = Math.addExact(totalAmountCents, tx.getAmountCents());
+        }
+
+        // RN03 + RN08: include proportional invoice payment allocations by payment date for EXPENSE
+        if (effectiveType == TransactionType.EXPENSE) {
+            List<InvoicePaymentAllocation> allocations = invoicePaymentAllocationRepository
+                    .findAllByUserIdAndPaymentDateBetween(
+                            userId,
+                            range.startDate(),
+                            range.endDate()
+                    );
+            for (InvoicePaymentAllocation allocation : allocations) {
+                totalsByCategory.merge(
+                        allocation.getCategoryId(),
+                        allocation.getAmountCents(),
+                        Math::addExact
+                );
+                totalAmountCents = Math.addExact(totalAmountCents, allocation.getAmountCents());
+            }
+        }
+
+        Map<Long, String> categoryNames = categoryRepository.findAllByUserIdOrderByTypeAscNameAsc(userId)
+                .stream()
+                .collect(Collectors.toMap(Category::getId, Category::getName));
+
+        final long grandTotal = totalAmountCents;
+        List<CategoryBreakdownItemResponse> items = totalsByCategory.entrySet().stream()
+                .map(entry -> new CategoryBreakdownItemResponse(
+                        entry.getKey(),
+                        categoryNames.getOrDefault(entry.getKey(), ""),
+                        entry.getValue(),
+                        calculateSharePercent(entry.getValue(), grandTotal)
+                ))
+                .sorted(Comparator.comparingLong(CategoryBreakdownItemResponse::amountCents).reversed()
+                        .thenComparing(CategoryBreakdownItemResponse::categoryName))
+                .toList();
+
+        return new CategoryAnalyticsResponse(
+                period,
+                year,
+                period == AnalyticsPeriod.MONTH ? month : null,
+                effectiveType,
+                totalAmountCents,
+                items
+        );
+    }
+
+    private int resolveBucketIndex(AnalyticsPeriod period, LocalDate date, int bucketCount) {
+        if (period == AnalyticsPeriod.YEAR) {
+            return date.getMonthValue() - 1;
+        }
+        int weekIndex = (date.getDayOfMonth() - 1) / 7;
+        return Math.min(weekIndex, bucketCount - 1);
+    }
+
+    private static int calculateSharePercent(long partCents, long totalCents) {
+        if (partCents <= 0L || totalCents <= 0L) {
+            return 0;
+        }
+        return BigInteger.valueOf(partCents)
+                .multiply(BigInteger.valueOf(100))
+                .divide(BigInteger.valueOf(totalCents))
+                .intValueExact();
     }
 
     private DateRange resolveDateRange(AnalyticsPeriod period, int year, Integer month) {
