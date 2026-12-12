@@ -92,6 +92,11 @@ export type {
 } from './types/card';
 export type {
   AnalyticsPeriod,
+  BalanceAnalyticsResponse,
+  BalanceBucketResponse,
+  CategoryAnalyticsResponse,
+  CategoryBreakdownItemResponse,
+  GetCategoryAnalyticsParams,
   GetHomeSummaryParams,
   HomeSummaryResponse,
 } from './types/analytics';
