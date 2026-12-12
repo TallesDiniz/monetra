@@ -30,6 +30,15 @@ export async function saveSession(accessToken: string, user: UserResponse): Prom
   await SecureStore.setItemAsync(USER_KEY, serializedUser);
 }
 
+export async function updateStoredUser(user: UserResponse): Promise<void> {
+  const serializedUser = JSON.stringify(user);
+  if (isWebPlatform()) {
+    getWebStorage()?.setItem(USER_KEY, serializedUser);
+    return;
+  }
+  await SecureStore.setItemAsync(USER_KEY, serializedUser);
+}
+
 export async function getStoredAccessToken(): Promise<string | null> {
   if (isWebPlatform()) {
     return null;

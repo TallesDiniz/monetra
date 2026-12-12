@@ -4,11 +4,15 @@ export {
   formatShortPtBrDate,
 } from './utils/date-format';
 export {
+  validateChangePasswordForm,
   validateLoginForm,
+  validateProfileForm,
   validateRegisterForm,
 } from './utils/auth-validation';
 export type {
+  ChangePasswordFormErrors,
   LoginFormErrors,
+  ProfileFormErrors,
   RegisterFormErrors,
 } from './utils/auth-validation';
 export { validateCategoryName } from './utils/category-validation';
@@ -54,6 +58,7 @@ export type {
   ChangePasswordRequest,
   LoginRequest,
   RegisterRequest,
+  UpdateProfileRequest,
   UserResponse,
 } from './types/auth';
 export type {

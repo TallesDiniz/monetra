@@ -14,6 +14,11 @@ export interface ChangePasswordRequest {
   newPassword: string;
 }
 
+export interface UpdateProfileRequest {
+  name: string;
+  email: string;
+}
+
 export interface UserResponse {
   id: number;
   name: string;
