@@ -67,10 +67,13 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       {Platform.OS === 'web' ? (
-        <View className="flex-1 bg-neutral-950 items-center justify-center">
+        <View
+          style={{ flex: 1, minHeight: '100%' }}
+          className="bg-neutral-950 items-center justify-center"
+        >
           <View
-            style={{ maxWidth: 520, width: '100%', height: '100%' }}
-            className="flex-1 bg-brand-black overflow-hidden border-x border-neutral-800"
+            style={{ maxWidth: 520, width: '100%', flex: 1, minHeight: '100%' }}
+            className="bg-brand-black overflow-hidden border-x border-neutral-800"
           >
             <RootNavigator />
           </View>

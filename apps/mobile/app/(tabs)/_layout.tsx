@@ -11,6 +11,7 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: ACTIVE_COLOR,
         tabBarInactiveTintColor: INACTIVE_COLOR,
+        tabBarLabelPosition: 'below-icon',
         tabBarStyle: {
           position: 'absolute',
           left: 16,
@@ -21,18 +22,31 @@ export default function TabsLayout() {
           borderWidth: 1,
           borderColor: '#E5E5E5',
           borderRadius: 28,
-          height: 66,
-          paddingBottom: 8,
-          paddingTop: 8,
+          height: 68,
+          paddingBottom: 6,
+          paddingTop: 6,
+          paddingHorizontal: 6,
           shadowColor: '#000000',
           shadowOpacity: 0.08,
           shadowRadius: 12,
           shadowOffset: { width: 0, height: 4 },
           elevation: 6,
         },
+        tabBarItemStyle: {
+          height: 54,
+          paddingVertical: 0,
+          paddingHorizontal: 2,
+          justifyContent: 'center',
+        },
+        tabBarIconStyle: {
+          height: 22,
+          marginBottom: 2,
+        },
         tabBarLabelStyle: {
           fontFamily: 'Poppins_500Medium',
           fontSize: 11,
+          lineHeight: 15,
+          paddingBottom: 1,
         },
       }}
     >
@@ -40,10 +54,10 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: 'Início',
-          tabBarIcon: ({ focused, size }) => (
+          tabBarIcon: ({ focused }) => (
             <Ionicons
               name={focused ? 'home' : 'home-outline'}
-              size={size}
+              size={20}
               color={focused ? ACTIVE_COLOR : INACTIVE_COLOR}
             />
           ),
@@ -53,10 +67,10 @@ export default function TabsLayout() {
         name="analytics"
         options={{
           title: 'Análises',
-          tabBarIcon: ({ focused, size }) => (
+          tabBarIcon: ({ focused }) => (
             <Ionicons
               name={focused ? 'bar-chart' : 'bar-chart-outline'}
-              size={size}
+              size={20}
               color={focused ? ACTIVE_COLOR : INACTIVE_COLOR}
             />
           ),
@@ -66,10 +80,10 @@ export default function TabsLayout() {
         name="transactions"
         options={{
           title: 'Transações',
-          tabBarIcon: ({ focused, size }) => (
+          tabBarIcon: ({ focused }) => (
             <Ionicons
               name={focused ? 'swap-horizontal' : 'swap-horizontal-outline'}
-              size={size}
+              size={20}
               color={focused ? ACTIVE_COLOR : INACTIVE_COLOR}
             />
           ),
@@ -79,10 +93,10 @@ export default function TabsLayout() {
         name="cards"
         options={{
           title: 'Cartões',
-          tabBarIcon: ({ focused, size }) => (
+          tabBarIcon: ({ focused }) => (
             <Ionicons
               name={focused ? 'card' : 'card-outline'}
-              size={size}
+              size={20}
               color={focused ? ACTIVE_COLOR : INACTIVE_COLOR}
             />
           ),
@@ -92,10 +106,10 @@ export default function TabsLayout() {
         name="profile"
         options={{
           title: 'Perfil',
-          tabBarIcon: ({ focused, size }) => (
+          tabBarIcon: ({ focused }) => (
             <Ionicons
               name={focused ? 'person' : 'person-outline'}
-              size={size}
+              size={20}
               color={focused ? ACTIVE_COLOR : INACTIVE_COLOR}
             />
           ),

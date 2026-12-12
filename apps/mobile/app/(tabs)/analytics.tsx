@@ -325,13 +325,10 @@ export default function AnalyticsScreen() {
                     </View>
                   ) : (
                     <>
-                      <ScrollView
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        contentContainerClassName="items-end pt-2 pb-1 gap-3"
-                      >
+                      <View className="flex-row items-end justify-between pt-2 pb-1">
                         {buckets.map((bucket, idx) => {
                           const isSelected = selectedBucketIndex === idx;
+                          const isYearly = period === 'YEAR';
                           const incomeHeight = computeBarHeight(
                             bucket.incomeCents,
                             maxBucketCents
@@ -348,30 +345,48 @@ export default function AnalyticsScreen() {
                               }
                               className={
                                 isSelected
-                                  ? 'items-center px-2 py-2 rounded-xl bg-brand-surface border border-brand-border'
-                                  : 'items-center px-2 py-2 rounded-xl'
+                                  ? 'flex-1 items-center py-2 rounded-xl bg-brand-surface border border-brand-border'
+                                  : 'flex-1 items-center py-2 rounded-xl'
                               }
                             >
                               <View
                                 style={{ height: BAR_MAX_HEIGHT }}
-                                className="flex-row items-end gap-1.5"
+                                className={
+                                  isYearly
+                                    ? 'flex-row items-end gap-0.5'
+                                    : 'flex-row items-end gap-1.5'
+                                }
                               >
                                 <View
                                   style={{ height: incomeHeight }}
-                                  className="w-3.5 rounded-t-md bg-brand-black"
+                                  className={
+                                    isYearly
+                                      ? 'w-2 rounded-t-sm bg-brand-black'
+                                      : 'w-3.5 rounded-t-md bg-brand-black'
+                                  }
                                 />
                                 <View
                                   style={{ height: expenseHeight }}
-                                  className="w-3.5 rounded-t-md bg-neutral-400"
+                                  className={
+                                    isYearly
+                                      ? 'w-2 rounded-t-sm bg-neutral-400'
+                                      : 'w-3.5 rounded-t-md bg-neutral-400'
+                                  }
                                 />
                               </View>
-                              <Text className="font-poppins-medium text-brand-muted text-[11px] mt-2">
+                              <Text
+                                className={
+                                  isYearly
+                                    ? 'font-poppins-medium text-brand-muted text-[9px] mt-2'
+                                    : 'font-poppins-medium text-brand-muted text-[11px] mt-2'
+                                }
+                              >
                                 {bucket.label}
                               </Text>
                             </Pressable>
                           );
                         })}
-                      </ScrollView>
+                      </View>
 
                       {selectedBucket ? (
                         <View className="mt-3 pt-3 border-t border-brand-border flex-row items-center justify-between">
