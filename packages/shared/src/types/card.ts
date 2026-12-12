@@ -102,3 +102,30 @@ export interface OpenInvoiceSummaryResponse {
   remainingAmountCents: number;
   status: InvoiceStatus;
 }
+
+export interface CreateInvoicePaymentRequest {
+  accountId: number;
+  amountCents: number;
+  paymentDate: string;
+}
+
+export interface InvoicePaymentAllocationResponse {
+  categoryId: number;
+  categoryName: string;
+  amountCents: number;
+}
+
+export interface InvoicePaymentResponse {
+  id: number;
+  invoiceId: number;
+  accountId: number;
+  accountName: string;
+  amountCents: number;
+  paymentDate: string;
+  createdAt: string;
+  invoiceTotalAmountCents: number;
+  invoicePaidAmountCents: number;
+  invoiceRemainingAmountCents: number;
+  invoiceStatus: InvoiceStatus;
+  allocations: InvoicePaymentAllocationResponse[];
+}

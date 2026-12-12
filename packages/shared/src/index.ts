@@ -26,10 +26,13 @@ export {
   formatInvoiceStatusPtBr,
   toYearMonth,
   validateCreditCardForm,
+  validateInvoicePaymentForm,
 } from './utils/card-validation';
 export type {
   CreditCardFormErrors,
   CreditCardFormInput,
+  InvoicePaymentFormErrors,
+  InvoicePaymentFormInput,
 } from './utils/card-validation';
 export { ApiError, createApiClient } from './api/client';
 export type { ApiClientConfig, RequestOptions } from './api/client';
@@ -74,10 +77,13 @@ export type {
   CardPurchaseResponse,
   CreateCardPurchaseRequest,
   CreateCreditCardRequest,
+  CreateInvoicePaymentRequest,
   CreditCardResponse,
   InstallmentSummaryResponse,
   InvoiceDetailResponse,
   InvoiceItemResponse,
+  InvoicePaymentAllocationResponse,
+  InvoicePaymentResponse,
   InvoiceStatus,
   OpenInvoiceSummaryResponse,
   UpdateCardPurchaseRequest,

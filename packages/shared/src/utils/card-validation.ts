@@ -1,4 +1,5 @@
 import type { InvoiceStatus } from '../types/card';
+import { isValidIsoDate } from './transaction-validation';
 
 export interface CreditCardFormInput {
   name: string;
@@ -55,4 +56,43 @@ export function formatInvoiceStatusPtBr(status: InvoiceStatus): string {
 
 export function toYearMonth(year: number, month: number): string {
   return `${year}-${String(month).padStart(2, '0')}`;
+}
+
+export interface InvoicePaymentFormInput {
+  accountId: number | null;
+  amountCents: number;
+  remainingAmountCents: number;
+  paymentDate: string;
+}
+
+export interface InvoicePaymentFormErrors {
+  accountId?: string;
+  amountCents?: string;
+  paymentDate?: string;
+}
+
+export function validateInvoicePaymentForm(
+  input: InvoicePaymentFormInput
+): InvoicePaymentFormErrors {
+  const errors: InvoicePaymentFormErrors = {};
+
+  if (input.accountId === null || !Number.isInteger(input.accountId)) {
+    errors.accountId = 'Selecione a conta de pagamento.';
+  }
+
+  if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
+    errors.amountCents = 'Informe um valor maior que zero.';
+  } else if (
+    Number.isInteger(input.remainingAmountCents) &&
+    input.remainingAmountCents > 0 &&
+    input.amountCents > input.remainingAmountCents
+  ) {
+    errors.amountCents = 'O valor não pode exceder o saldo restante da fatura.';
+  }
+
+  if (!isValidIsoDate(input.paymentDate)) {
+    errors.paymentDate = 'Informe uma data válida no formato AAAA-MM-DD.';
+  }
+
+  return errors;
 }
