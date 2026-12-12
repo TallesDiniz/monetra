@@ -1,5 +1,6 @@
 import {
   createAccountsApi,
+  createAnalyticsApi,
   createApiClient,
   createAuthApi,
   createCategoriesApi,
@@ -20,3 +21,4 @@ export const accountsApi = createAccountsApi(apiClient);
 export const categoriesApi = createCategoriesApi(apiClient);
 export const transactionsApi = createTransactionsApi(apiClient);
 export const creditCardsApi = createCreditCardsApi(apiClient);
+export const analyticsApi = createAnalyticsApi(apiClient);

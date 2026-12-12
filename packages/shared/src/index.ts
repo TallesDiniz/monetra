@@ -43,6 +43,7 @@ export { createCategoriesApi } from './api/categories';
 export type { ListCategoriesParams } from './api/categories';
 export { createTransactionsApi } from './api/transactions';
 export { createCreditCardsApi } from './api/cards';
+export { createAnalyticsApi } from './api/analytics';
 export type {
   ApiErrorResponse,
   FieldErrorResponse,
@@ -89,3 +90,8 @@ export type {
   UpdateCardPurchaseRequest,
   UpdateCreditCardRequest,
 } from './types/card';
+export type {
+  AnalyticsPeriod,
+  GetHomeSummaryParams,
+  HomeSummaryResponse,
+} from './types/analytics';
