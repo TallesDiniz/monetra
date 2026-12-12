@@ -17,7 +17,11 @@ module.exports = {
       },
       colors: {
         brand: {
-          black: '#000000',
+          black: '#0A0A0A',
+          surface: '#F4F4F5',
+          card: '#FFFFFF',
+          border: '#E4E4E7',
+          muted: '#71717A',
         },
         surface: {
           light: '#F4F4F5',
