@@ -138,15 +138,18 @@ Início, Nova transação, card de categorias, Nova categoria, Transações, Car
 
 ## 9. Comandos
 
-Preencher conforme o projeto for criado. Previstos:
-
 ```bash
+# Monorepo (raiz)
+npm run typecheck          # tsc --noEmit em packages/shared e apps/mobile
+npm test                   # Jest em packages/shared e apps/mobile
+npm run mobile:build:web   # Exporta bundle estático web em apps/mobile/dist
+
 # App (rodar no WSL 2; usar túnel para o celular enxergar o servidor)
-npx expo start --tunnel
+cd apps/mobile && npx expo start --tunnel
 
 # Backend
-./mvnw spring-boot:run
-./mvnw test
+cd apps/api && ./mvnw spring-boot:run
+cd apps/api && ./mvnw test
 ```
 
 Observação sobre o WSL 2: o emulador Android roda mal dentro do WSL. Para testar no celular, use o Expo Go com `--tunnel`.
