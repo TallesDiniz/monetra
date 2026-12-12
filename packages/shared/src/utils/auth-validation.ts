@@ -65,3 +65,65 @@ export function validateRegisterForm(
 
   return errors;
 }
+
+export interface ProfileFormErrors {
+  name?: string;
+  email?: string;
+}
+
+export function validateProfileForm(
+  name: string,
+  email: string
+): ProfileFormErrors {
+  const errors: ProfileFormErrors = {};
+  const trimmedName = name.trim();
+  const trimmedEmail = email.trim();
+
+  if (!trimmedName) {
+    errors.name = 'O nome é obrigatório.';
+  } else if (trimmedName.length > 120) {
+    errors.name = 'O nome deve ter no máximo 120 caracteres.';
+  }
+
+  if (!trimmedEmail) {
+    errors.email = 'O e-mail é obrigatório.';
+  } else if (!EMAIL_REGEX.test(trimmedEmail)) {
+    errors.email = 'Informe um e-mail válido.';
+  }
+
+  return errors;
+}
+
+export interface ChangePasswordFormErrors {
+  currentPassword?: string;
+  newPassword?: string;
+  confirmNewPassword?: string;
+}
+
+export function validateChangePasswordForm(
+  currentPassword: string,
+  newPassword: string,
+  confirmNewPassword: string
+): ChangePasswordFormErrors {
+  const errors: ChangePasswordFormErrors = {};
+
+  if (!currentPassword) {
+    errors.currentPassword = 'Informe sua senha atual.';
+  }
+
+  if (!newPassword) {
+    errors.newPassword = 'Informe a nova senha.';
+  } else if (newPassword.length < 8 || newPassword.length > 72) {
+    errors.newPassword = 'A nova senha deve ter entre 8 e 72 caracteres.';
+  } else if (currentPassword && newPassword === currentPassword) {
+    errors.newPassword = 'A nova senha deve ser diferente da senha atual.';
+  }
+
+  if (!confirmNewPassword) {
+    errors.confirmNewPassword = 'Confirme a nova senha.';
+  } else if (newPassword !== confirmNewPassword) {
+    errors.confirmNewPassword = 'As senhas não coincidem.';
+  }
+
+  return errors;
+}

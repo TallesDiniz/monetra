@@ -8,8 +8,10 @@ import {
   type ReactNode,
 } from 'react';
 import type {
+  ChangePasswordRequest,
   LoginRequest,
   RegisterRequest,
+  UpdateProfileRequest,
   UserResponse,
 } from '@financas/shared';
 import { authApi } from '../services/api';
@@ -17,6 +19,7 @@ import {
   clearSession,
   loadStoredUser,
   saveSession,
+  updateStoredUser,
 } from '../services/session-storage';
 
 interface AuthContextValue {
@@ -25,6 +28,8 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   signIn: (payload: LoginRequest) => Promise<void>;
   signUp: (payload: RegisterRequest) => Promise<void>;
+  updateProfile: (payload: UpdateProfileRequest) => Promise<UserResponse>;
+  changePassword: (payload: ChangePasswordRequest) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -64,6 +69,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(response.user);
   }, []);
 
+  const updateProfile = useCallback(async (payload: UpdateProfileRequest) => {
+    const updated = await authApi.updateProfile(payload);
+    await updateStoredUser(updated);
+    setUser(updated);
+    return updated;
+  }, []);
+
+  const changePassword = useCallback(async (payload: ChangePasswordRequest) => {
+    const response = await authApi.changePassword(payload);
+    await saveSession(response.accessToken, response.user);
+    setUser(response.user);
+  }, []);
+
   const signOut = useCallback(async () => {
     await clearSession();
     setUser(null);
@@ -76,9 +94,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: user !== null,
       signIn,
       signUp,
+      updateProfile,
+      changePassword,
       signOut,
     }),
-    [user, isHydrating, signIn, signUp, signOut]
+    [user, isHydrating, signIn, signUp, updateProfile, changePassword, signOut]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
