@@ -62,7 +62,9 @@ export default function CardsScreen() {
   // Invoice item action modal
   const [selectedItem, setSelectedItem] = useState<InvoiceItemResponse | null>(null);
   const [itemError, setItemError] = useState<string | null>(null);
-  const [isDeletingPurchase, setIsDeletingPurchase] = useState(false);
+  const [deletingAction, setDeletingAction] = useState<
+    'purchase' | 'installment' | null
+  >(null);
 
   const selectedCard = cards.find((c) => c.id === selectedCardId) ?? null;
 
@@ -228,11 +230,52 @@ export default function CardsScreen() {
     }
   }
 
+  function handleEditPurchase() {
+    if (!selectedItem || selectedCardId === null) {
+      return;
+    }
+    const targetPurchaseId = selectedItem.purchaseId;
+    setSelectedItem(null);
+    router.push({
+      pathname: '/modals/new-transaction',
+      params: {
+        mode: 'card',
+        cardId: String(selectedCardId),
+        purchaseId: String(targetPurchaseId),
+      },
+    });
+  }
+
+  async function handleDeleteSingleInstallment() {
+    if (!selectedItem || selectedCardId === null) {
+      return;
+    }
+    setDeletingAction('installment');
+    setItemError(null);
+    try {
+      await creditCardsApi.deleteInstallment(
+        selectedCardId,
+        selectedItem.purchaseId,
+        selectedItem.installmentId
+      );
+      setSelectedItem(null);
+      await fetchInvoice(selectedCardId, false);
+    } catch (err) {
+      setItemError(
+        err instanceof ApiError
+          ? err.message
+          : 'Não foi possível excluir a parcela.'
+      );
+    } finally {
+      setDeletingAction(null);
+    }
+  }
+
   async function handleDeletePurchase() {
     if (!selectedItem || selectedCardId === null) {
       return;
     }
-    setIsDeletingPurchase(true);
+    setDeletingAction('purchase');
     setItemError(null);
     try {
       await creditCardsApi.deletePurchase(selectedCardId, selectedItem.purchaseId);
@@ -245,7 +288,7 @@ export default function CardsScreen() {
           : 'Não foi possível excluir a compra.'
       );
     } finally {
-      setIsDeletingPurchase(false);
+      setDeletingAction(null);
     }
   }
 
@@ -744,13 +787,13 @@ export default function CardsScreen() {
         </View>
       </Modal>
 
-      {/* Modal Detalhe / Excluir Compra da Fatura */}
+      {/* Modal Detalhe / Editar / Excluir Compra da Fatura */}
       <Modal
         visible={selectedItem !== null}
         transparent
         animationType="fade"
         onRequestClose={() => {
-          if (!isDeletingPurchase) {
+          if (deletingAction === null) {
             setSelectedItem(null);
           }
         }}
@@ -777,22 +820,51 @@ export default function CardsScreen() {
               ) : null}
 
               <Pressable
-                onPress={() => void handleDeletePurchase()}
-                disabled={isDeletingPurchase}
-                className="bg-brand-black rounded-full py-3.5 items-center mb-3"
+                onPress={handleEditPurchase}
+                disabled={deletingAction !== null}
+                className="bg-brand-black rounded-full py-3.5 items-center mb-3 active:opacity-80"
               >
-                {isDeletingPurchase ? (
-                  <ActivityIndicator color="#FFFFFF" />
+                <Text className="font-poppins-semibold text-white text-sm">
+                  Editar compra
+                </Text>
+              </Pressable>
+
+              {selectedItem.installmentCount > 1 ? (
+                <Pressable
+                  onPress={() => void handleDeleteSingleInstallment()}
+                  disabled={deletingAction !== null}
+                  className="bg-brand-surface border border-brand-border rounded-full py-3.5 items-center mb-3 active:opacity-80"
+                >
+                  {deletingAction === 'installment' ? (
+                    <ActivityIndicator color="#0A0A0A" />
+                  ) : (
+                    <Text className="font-poppins-semibold text-brand-black text-sm">
+                      Excluir somente esta parcela ({selectedItem.installmentNumber}/
+                      {selectedItem.installmentCount})
+                    </Text>
+                  )}
+                </Pressable>
+              ) : null}
+
+              <Pressable
+                onPress={() => void handleDeletePurchase()}
+                disabled={deletingAction !== null}
+                className="bg-brand-surface border border-brand-border rounded-full py-3.5 items-center mb-3 active:opacity-80"
+              >
+                {deletingAction === 'purchase' ? (
+                  <ActivityIndicator color="#0A0A0A" />
                 ) : (
-                  <Text className="font-poppins-semibold text-white text-sm">
-                    Excluir compra (todas as parcelas)
+                  <Text className="font-poppins-semibold text-brand-black text-sm">
+                    {selectedItem.installmentCount > 1
+                      ? 'Excluir compra (todas as parcelas)'
+                      : 'Excluir compra'}
                   </Text>
                 )}
               </Pressable>
 
               <Pressable
                 onPress={() => setSelectedItem(null)}
-                disabled={isDeletingPurchase}
+                disabled={deletingAction !== null}
                 className="py-2.5 items-center"
               >
                 <Text className="font-poppins text-brand-muted text-sm">
