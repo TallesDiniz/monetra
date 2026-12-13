@@ -6,12 +6,14 @@ Este guia detalha como publicar o MVP completo (**PostgreSQL + API Spring Boot +
 
 ## 1. Banco de Dados PostgreSQL (Neon ou Supabase — Plano Gratuito)
 
-1. Crie uma conta gratuita no **Neon** (`neon.tech`) ou **Supabase** (`supabase.com`) e crie um novo projeto/banco chamado `financas`.
-2. Copie os dados de conexão JDBC com SSL obrigatório:
-   - `DB_URL`: `jdbc:postgresql://<HOST>:5432/<DATABASE>?sslmode=require`
-   - `DB_USERNAME`: usuário do banco
+1. Crie uma conta gratuita no **Supabase** (`supabase.com`) ou **Neon** (`neon.tech`) e crie um novo projeto/banco.
+2. No **Supabase**, use o método **Session pooler** (porta `5432`) para garantir compatibilidade **IPv4** com o plano gratuito do Render (não use a porta `6543` / Transaction Pooler por causa dos locks do Flyway).
+3. Monte as variáveis JDBC separadamente (**sem** `usuario:senha@` dentro da `DB_URL`):
+   - `DB_URL`: `jdbc:postgresql://<HOST-POOLER>:5432/postgres?sslmode=require`
+   - `DB_USERNAME`: usuário do banco (ex.: `postgres.<project-ref>` no Session Pooler do Supabase)
    - `DB_PASSWORD`: senha do banco
-3. Não é necessário criar tabelas manualmente — o **Flyway** aplica automaticamente todas as migrações (`V1` a `V6`) na subida da API com `ddl-auto: validate`.
+4. Não é necessário criar tabelas manualmente — o **Flyway** aplica automaticamente todas as migrações (`V1` a `V6`) na subida da API com `ddl-auto: validate`.
+5. **Segurança no Supabase (RLS):** como a aplicação não usa a Data API pública do Supabase, ative **Row Level Security (RLS)** em todas as tabelas do schema `public` (sem criar policies para `anon`/`authenticated`) e/ou desative a Data API em **Project Settings → Data API**. O backend Spring Boot conecta como role `postgres` (que ignora RLS) e continua funcionando normalmente.
 
 ---
 

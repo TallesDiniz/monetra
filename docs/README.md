@@ -7,6 +7,7 @@
 - [README.md](./README.md) — Requisitos funcionais, não funcionais e regras de negócio do MVP (este arquivo)
 - [ARQUITETURA-E-PADROES.md](./ARQUITETURA-E-PADROES.md) — Arquitetura, modelagem de dados, padrões de código, Git e testes
 - [KANBAN-FASE1.md](./KANBAN-FASE1.md) — Quadro Kanban completo da Fase 1 (MVP) pronto para o GitHub Projects
+- [DEPLOY-GRATUITO.md](./DEPLOY-GRATUITO.md) — Guia passo a passo de deploy em infraestrutura gratuita (Supabase + Render + Vercel + Expo Go)
 - [FASE2-METAS-ESTUDOS.md](./FASE2-METAS-ESTUDOS.md) — Estrutura planejada para a Fase 2 (Planejamento Pessoal, Metas e Estudos)
 
 ---
