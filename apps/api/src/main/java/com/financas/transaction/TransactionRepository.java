@@ -1,13 +1,19 @@
 package com.financas.transaction;
 
+import jakarta.persistence.criteria.Predicate;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface TransactionRepository extends JpaRepository<Transaction, Long> {
+public interface TransactionRepository
+        extends JpaRepository<Transaction, Long>, JpaSpecificationExecutor<Transaction> {
 
     Optional<Transaction> findByIdAndUserId(Long id, Long userId);
 
@@ -46,22 +52,39 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
             @Param("endDate") LocalDate endDate
     );
 
-    @Query("""
-            SELECT t FROM Transaction t
-            WHERE t.userId = :userId
-              AND (:startDate IS NULL OR t.date >= :startDate)
-              AND (:endDate IS NULL OR t.date <= :endDate)
-              AND (:type IS NULL OR t.type = :type)
-              AND (:accountId IS NULL OR t.accountId = :accountId)
-              AND (:categoryId IS NULL OR t.categoryId = :categoryId)
-            ORDER BY t.date DESC, t.id DESC
-            """)
-    List<Transaction> findFiltered(
-            @Param("userId") Long userId,
-            @Param("startDate") LocalDate startDate,
-            @Param("endDate") LocalDate endDate,
-            @Param("type") TransactionType type,
-            @Param("accountId") Long accountId,
-            @Param("categoryId") Long categoryId
-    );
+    /**
+     * Dynamically filters transactions using JPA Criteria Specifications so null optional
+     * parameters are omitted instead of binding untyped NULLs (avoids PostgreSQL JDBC errors).
+     */
+    default List<Transaction> findFiltered(
+            Long userId,
+            LocalDate startDate,
+            LocalDate endDate,
+            TransactionType type,
+            Long accountId,
+            Long categoryId) {
+
+        Specification<Transaction> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(root.get("userId"), userId));
+            if (startDate != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("date"), startDate));
+            }
+            if (endDate != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("date"), endDate));
+            }
+            if (type != null) {
+                predicates.add(cb.equal(root.get("type"), type));
+            }
+            if (accountId != null) {
+                predicates.add(cb.equal(root.get("accountId"), accountId));
+            }
+            if (categoryId != null) {
+                predicates.add(cb.equal(root.get("categoryId"), categoryId));
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
+
+        return findAll(spec, Sort.by(Sort.Order.desc("date"), Sort.Order.desc("id")));
+    }
 }

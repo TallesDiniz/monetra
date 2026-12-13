@@ -268,9 +268,9 @@ export default function CardsScreen() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-brand-black">
+    <SafeAreaView className="flex-1 min-h-0 bg-brand-black">
       <StatusBar style="light" />
-      <View className="flex-1 bg-brand-black">
+      <View className="flex-1 min-h-0 bg-brand-black">
         <View className="px-6 pt-8 pb-6 bg-brand-black">
           <View className="flex-row items-center justify-between">
             <Text className="font-poppins-bold text-white text-2xl">
@@ -369,7 +369,7 @@ export default function CardsScreen() {
           ) : null}
         </View>
 
-        <View className="flex-1 bg-brand-surface rounded-t-[32px] px-6 pt-6">
+        <View className="flex-1 min-h-0 bg-brand-surface rounded-t-[32px] px-6 pt-6 overflow-hidden">
           {isLoadingCards ? (
             <View className="flex-1 items-center justify-center">
               <ActivityIndicator size="large" color="#0A0A0A" />
@@ -394,7 +394,7 @@ export default function CardsScreen() {
             </View>
           ) : (
             <ScrollView
-              className="flex-1"
+              className="flex-1 min-h-0"
               showsVerticalScrollIndicator={false}
               contentContainerStyle={{ paddingBottom: 120 }}
               refreshControl={
