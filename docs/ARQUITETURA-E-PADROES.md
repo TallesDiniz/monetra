@@ -159,6 +159,7 @@ erDiagram
   - `feat(card): implementar calculo de parcelamento com resto na primeira parcela`
   - `test(invoice): adicionar casos de teste de rateio proporcional`
   - `fix(auth): invalidar tokens antigos ao trocar senha`
+- **Política de PR e Release:** toda correção, ajuste ou nova funcionalidade deve obrigatoriamente ser entregue via branch + Pull Request aguardando merge na `main`. Após cada merge na `main`, publicar/atualizar o Release correspondente no GitHub (SemVer: `patch` para correções, `minor` para novas funcionalidades).
 
 ### 5.3 Definition of Ready (DoR) — Antes de puxar um card
 - Requisito e regras de negócio claros no card.

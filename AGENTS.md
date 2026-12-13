@@ -162,6 +162,8 @@ Observação sobre o WSL 2: o emulador Android roda mal dentro do WSL. Para test
 - **Mostre as decisões.** Ao tomar uma decisão de projeto, explique brevemente o motivo.
 - **Mantenha a documentação em dia.** Se uma regra mudar, atualize o README e este arquivo no mesmo trabalho.
 - **Trabalhe por etapas**, seguindo o roadmap abaixo, sem pular dependências.
+- **Sempre trabalhe via branch + Pull Request.** Para qualquer correção, ajuste ou nova funcionalidade, nunca faça push direto na `main`: crie uma branch dedicada, abra um Pull Request e **aguarde o merge** pelo dono do projeto.
+- **Atualize o Release após cada merge.** Sempre que um PR for mergeado na `main`, publique/atualize o Release no GitHub seguindo SemVer (`v1.0.x` para correções/ajustes, `v1.x.0` para novas funcionalidades).
 
 ## 11. Roadmap do MVP
 
