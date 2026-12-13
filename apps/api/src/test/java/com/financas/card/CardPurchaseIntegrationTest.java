@@ -39,6 +39,12 @@ class CardPurchaseIntegrationTest {
     private ObjectMapper objectMapper;
 
     @Autowired
+    private InvoicePaymentAllocationRepository allocationRepository;
+
+    @Autowired
+    private InvoicePaymentRepository paymentRepository;
+
+    @Autowired
     private InstallmentRepository installmentRepository;
 
     @Autowired
@@ -65,6 +71,8 @@ class CardPurchaseIntegrationTest {
     @BeforeEach
     @AfterEach
     void resetTables() {
+        allocationRepository.deleteAll();
+        paymentRepository.deleteAll();
         installmentRepository.deleteAll();
         invoiceRepository.deleteAll();
         purchaseRepository.deleteAll();
@@ -172,6 +180,114 @@ class CardPurchaseIntegrationTest {
         mockMvc.perform(delete("/api/v1/credit-cards/{cardId}/purchases/{purchaseId}", card.id(), purchase1.id())
                         .header(HttpHeaders.AUTHORIZATION, bearer(user)))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void getPurchaseAndDeleteSingleInstallmentRespectsRn09AndRecalculatesPurchase() throws Exception {
+        AuthResponse user = registerUser("Talles", "single-installment@example.com");
+        AccountResponse wallet = fetchAccounts(user).get(0);
+        CategoryResponse expenseCat = fetchCategories(user, "EXPENSE").get(0);
+        CreditCardResponse card = createCard(user, "Inter", 50000L, 10, 17);
+
+        // Create 3x purchase of R$ 100,00 on 2027-03-10 -> 2027-04 (3334), 2027-05 (3333), 2027-06 (3333)
+        MvcResult createRes = mockMvc.perform(post("/api/v1/credit-cards/{cardId}/purchases", card.id())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(user))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new CreateCardPurchaseRequest(
+                                expenseCat.id(),
+                                "Monitor",
+                                10000L,
+                                3,
+                                LocalDate.of(2027, 3, 10)
+                        ))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        CardPurchaseResponse purchase = objectMapper.readValue(
+                createRes.getResponse().getContentAsString(),
+                CardPurchaseResponse.class
+        );
+
+        // GET purchase returns totalAmountCents and all installments
+        mockMvc.perform(get("/api/v1/credit-cards/{cardId}/purchases/{purchaseId}", card.id(), purchase.id())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(user)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalAmountCents").value(10000))
+                .andExpect(jsonPath("$.installmentCount").value(3))
+                .andExpect(jsonPath("$.installments.length()").value(3));
+
+        // Pay invoice 2027-04 partially (R$ 10,00)
+        Long aprilInvoiceId = purchase.installments().get(0).invoiceId();
+        mockMvc.perform(post("/api/v1/invoices/{invoiceId}/payments", aprilInvoiceId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(user))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new CreateInvoicePaymentRequest(
+                                wallet.id(),
+                                1000L,
+                                LocalDate.of(2027, 4, 15)
+                        ))))
+                .andExpect(status().isCreated());
+
+        // RN09: deleting installment 1 (on paid/partial invoice 2027-04) must fail with 422
+        Long inst1Id = purchase.installments().get(0).id();
+        mockMvc.perform(delete(
+                        "/api/v1/credit-cards/{cardId}/purchases/{purchaseId}/installments/{installmentId}",
+                        card.id(),
+                        purchase.id(),
+                        inst1Id
+                ).header(HttpHeaders.AUTHORIZATION, bearer(user)))
+                .andExpect(status().isUnprocessableEntity());
+
+        // RN09: deleting installment 2 (on open invoice 2027-05) must succeed with 204
+        Long inst2Id = purchase.installments().get(1).id();
+        mockMvc.perform(delete(
+                        "/api/v1/credit-cards/{cardId}/purchases/{purchaseId}/installments/{installmentId}",
+                        card.id(),
+                        purchase.id(),
+                        inst2Id
+                ).header(HttpHeaders.AUTHORIZATION, bearer(user)))
+                .andExpect(status().isNoContent());
+
+        // Purchase now has 2 installments totaling 6667 cents, renumbered 1/2 and 2/2
+        mockMvc.perform(get("/api/v1/credit-cards/{cardId}/purchases/{purchaseId}", card.id(), purchase.id())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(user)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalAmountCents").value(6667))
+                .andExpect(jsonPath("$.installmentCount").value(2))
+                .andExpect(jsonPath("$.installments.length()").value(2))
+                .andExpect(jsonPath("$.installments[0].installmentNumber").value(1))
+                .andExpect(jsonPath("$.installments[0].invoiceYearMonth").value("2027-04"))
+                .andExpect(jsonPath("$.installments[1].installmentNumber").value(2))
+                .andExpect(jsonPath("$.installments[1].invoiceYearMonth").value("2027-06"));
+
+        // Deleting the only installment of a 1x purchase deletes the purchase as well
+        MvcResult singleRes = mockMvc.perform(post("/api/v1/credit-cards/{cardId}/purchases", card.id())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(user))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new CreateCardPurchaseRequest(
+                                expenseCat.id(),
+                                "Café",
+                                1500L,
+                                1,
+                                LocalDate.of(2027, 5, 5)
+                        ))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        CardPurchaseResponse singlePurchase = objectMapper.readValue(
+                singleRes.getResponse().getContentAsString(),
+                CardPurchaseResponse.class
+        );
+
+        mockMvc.perform(delete(
+                        "/api/v1/credit-cards/{cardId}/purchases/{purchaseId}/installments/{installmentId}",
+                        card.id(),
+                        singlePurchase.id(),
+                        singlePurchase.installments().get(0).id()
+                ).header(HttpHeaders.AUTHORIZATION, bearer(user)))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/v1/credit-cards/{cardId}/purchases/{purchaseId}", card.id(), singlePurchase.id())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(user)))
+                .andExpect(status().isNotFound());
     }
 
     private AuthResponse registerUser(String name, String email) throws Exception {

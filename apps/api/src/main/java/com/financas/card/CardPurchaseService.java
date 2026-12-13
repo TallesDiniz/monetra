@@ -11,6 +11,8 @@ import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,6 +45,37 @@ public class CardPurchaseService {
         this.installmentRepository = installmentRepository;
         this.paymentLookupPort = paymentLookupPort;
         this.clock = clock;
+    }
+
+    @Transactional(readOnly = true)
+    public CardPurchaseResponse findById(Long userId, Long cardId, Long purchaseId) {
+        CreditCard card = getOwnedCard(userId, cardId);
+        CardPurchase purchase = getOwnedPurchase(userId, cardId, purchaseId);
+
+        String categoryName = categoryRepository.findByIdAndUserId(purchase.getCategoryId(), userId)
+                .map(Category::getName)
+                .orElse("");
+
+        List<Installment> installments =
+                installmentRepository.findAllByCardPurchaseIdOrderByInstallmentNumberAsc(purchase.getId());
+        List<Long> invoiceIds = installments.stream()
+                .map(Installment::getInvoiceId)
+                .distinct()
+                .toList();
+        Map<Long, String> yearMonthsByInvoiceId = invoiceRepository.findAllById(invoiceIds).stream()
+                .collect(Collectors.toMap(Invoice::getId, Invoice::getYearMonth));
+
+        List<InstallmentSummaryResponse> summaries = installments.stream()
+                .map(item -> new InstallmentSummaryResponse(
+                        item.getId(),
+                        item.getInstallmentNumber(),
+                        item.getInvoiceId(),
+                        yearMonthsByInvoiceId.getOrDefault(item.getInvoiceId(), ""),
+                        item.getAmountCents()
+                ))
+                .toList();
+
+        return buildResponse(userId, card, purchase, categoryName, summaries);
     }
 
     @Transactional
@@ -120,6 +153,42 @@ public class CardPurchaseService {
 
         installmentRepository.deleteAllByCardPurchaseId(purchase.getId());
         purchaseRepository.delete(purchase);
+    }
+
+    @Transactional
+    public void deleteInstallment(Long userId, Long cardId, Long purchaseId, Long installmentId) {
+        getOwnedCard(userId, cardId);
+        CardPurchase purchase = getOwnedPurchase(userId, cardId, purchaseId);
+        Installment target = installmentRepository.findByIdAndCardPurchaseId(installmentId, purchase.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Parcela não encontrada."));
+
+        if (paymentLookupPort.hasAnyPayment(target.getInvoiceId())) {
+            throw new BusinessException(
+                    "Não é possível excluir uma parcela de uma fatura que já possui pagamento registrado."
+            );
+        }
+
+        installmentRepository.delete(target);
+        installmentRepository.flush();
+
+        List<Installment> remaining =
+                installmentRepository.findAllByCardPurchaseIdOrderByInstallmentNumberAsc(purchase.getId());
+        if (remaining.isEmpty()) {
+            purchaseRepository.delete(purchase);
+            return;
+        }
+
+        long remainingTotalCents = 0L;
+        for (int index = 0; index < remaining.size(); index++) {
+            Installment item = remaining.get(index);
+            item.setInstallmentNumber(index + 1);
+            remainingTotalCents = Math.addExact(remainingTotalCents, item.getAmountCents());
+        }
+        installmentRepository.saveAll(remaining);
+
+        purchase.setTotalAmountCents(remainingTotalCents);
+        purchase.setInstallmentCount(remaining.size());
+        purchaseRepository.save(purchase);
     }
 
     private List<InstallmentSummaryResponse> generateInstallments(

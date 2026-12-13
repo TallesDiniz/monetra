@@ -28,6 +28,10 @@ export function createCreditCardsApi(client: ApiClient) {
       client.post<CreditCardResponse>(`/api/v1/credit-cards/${cardId}/archive`),
     delete: (cardId: number) =>
       client.delete<void>(`/api/v1/credit-cards/${cardId}`),
+    getPurchase: (cardId: number, purchaseId: number) =>
+      client.get<CardPurchaseResponse>(
+        `/api/v1/credit-cards/${cardId}/purchases/${purchaseId}`
+      ),
     createPurchase: (cardId: number, payload: CreateCardPurchaseRequest) =>
       client.post<CardPurchaseResponse>(`/api/v1/credit-cards/${cardId}/purchases`, payload),
     updatePurchase: (
@@ -41,6 +45,10 @@ export function createCreditCardsApi(client: ApiClient) {
       ),
     deletePurchase: (cardId: number, purchaseId: number) =>
       client.delete<void>(`/api/v1/credit-cards/${cardId}/purchases/${purchaseId}`),
+    deleteInstallment: (cardId: number, purchaseId: number, installmentId: number) =>
+      client.delete<void>(
+        `/api/v1/credit-cards/${cardId}/purchases/${purchaseId}/installments/${installmentId}`
+      ),
     getInvoice: (cardId: number, yearMonth: string) =>
       client.get<InvoiceDetailResponse>(
         `/api/v1/credit-cards/${cardId}/invoices/${yearMonth}`

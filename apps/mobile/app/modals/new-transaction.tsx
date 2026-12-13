@@ -41,13 +41,23 @@ export default function NewTransactionModalScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{
     transactionId?: string;
+    purchaseId?: string;
     mode?: string;
     cardId?: string;
   }>();
   const editingId = params.transactionId ? Number(params.transactionId) : null;
-  const isEditing = editingId !== null && Number.isInteger(editingId);
-  const initialCardMode = !isEditing && params.mode === 'card';
+  const isEditingTransaction = editingId !== null && Number.isInteger(editingId);
+  const editingPurchaseId = params.purchaseId ? Number(params.purchaseId) : null;
   const initialCardId = params.cardId ? Number(params.cardId) : null;
+  const isEditingCardPurchase =
+    !isEditingTransaction &&
+    editingPurchaseId !== null &&
+    Number.isInteger(editingPurchaseId) &&
+    initialCardId !== null &&
+    Number.isInteger(initialCardId);
+  const isEditing = isEditingTransaction || isEditingCardPurchase;
+  const initialCardMode =
+    isEditingCardPurchase || (!isEditingTransaction && params.mode === 'card');
 
   const [type, setType] = useState<TransactionType>('EXPENSE');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
@@ -82,7 +92,7 @@ export default function NewTransactionModalScreen() {
       try {
         const [activeAccounts, activeCards] = await Promise.all([
           accountsApi.list(false),
-          creditCardsApi.list(false),
+          creditCardsApi.list(isEditingCardPurchase),
         ]);
         if (!active) {
           return;
@@ -90,7 +100,7 @@ export default function NewTransactionModalScreen() {
         setAccounts(activeAccounts);
         setCards(activeCards);
 
-        if (isEditing && editingId !== null) {
+        if (isEditingTransaction && editingId !== null) {
           const existing = await transactionsApi.findById(editingId);
           if (!active) {
             return;
@@ -102,6 +112,26 @@ export default function NewTransactionModalScreen() {
           setDate(isoToBrDate(existing.date));
           setAccountId(existing.accountId);
           setCategoryId(existing.categoryId);
+        } else if (
+          isEditingCardPurchase &&
+          initialCardId !== null &&
+          editingPurchaseId !== null
+        ) {
+          const existingPurchase = await creditCardsApi.getPurchase(
+            initialCardId,
+            editingPurchaseId
+          );
+          if (!active) {
+            return;
+          }
+          setType('EXPENSE');
+          setPaymentMethod('CARD');
+          setAmountCents(existingPurchase.totalAmountCents);
+          setDescription(existingPurchase.description);
+          setDate(isoToBrDate(existingPurchase.purchaseDate));
+          setCreditCardId(existingPurchase.creditCardId);
+          setInstallmentsText(String(existingPurchase.installmentCount));
+          setCategoryId(existingPurchase.categoryId);
         } else {
           if (activeAccounts.length > 0) {
             setAccountId(activeAccounts[0].id);
@@ -135,7 +165,13 @@ export default function NewTransactionModalScreen() {
     return () => {
       active = false;
     };
-  }, [editingId, isEditing]);
+  }, [
+    editingId,
+    editingPurchaseId,
+    initialCardId,
+    isEditingCardPurchase,
+    isEditingTransaction,
+  ]);
 
   function handleChangeType(nextType: TransactionType) {
     if (nextType === type) {
@@ -170,7 +206,9 @@ export default function NewTransactionModalScreen() {
     setFormError(null);
     setCardFieldError(null);
 
-    const isCardMode = !isEditing && type === 'EXPENSE' && paymentMethod === 'CARD';
+    const isCardMode =
+      isEditingCardPurchase ||
+      (!isEditingTransaction && type === 'EXPENSE' && paymentMethod === 'CARD');
     const isoDate = brDateToIso(date);
 
     const errors = validateTransactionForm({
@@ -197,16 +235,24 @@ export default function NewTransactionModalScreen() {
     setIsSubmitting(true);
     try {
       if (isCardMode && creditCardId !== null) {
-        const created = await creditCardsApi.createPurchase(creditCardId, {
+        const purchasePayload = {
           categoryId,
           description: description.trim(),
           totalAmountCents: amountCents,
           installmentCount: parsedInstallments,
           purchaseDate: isoDate,
-        });
+        };
+        const saved =
+          isEditingCardPurchase && editingPurchaseId !== null
+            ? await creditCardsApi.updatePurchase(
+                creditCardId,
+                editingPurchaseId,
+                purchasePayload
+              )
+            : await creditCardsApi.createPurchase(creditCardId, purchasePayload);
 
-        if (created.limitExceededWarning && created.warningMessage) {
-          setLimitWarningMessage(created.warningMessage);
+        if (saved.limitExceededWarning && saved.warningMessage) {
+          setLimitWarningMessage(saved.warningMessage);
           return;
         }
         router.back();
@@ -226,7 +272,7 @@ export default function NewTransactionModalScreen() {
         date: isoDate,
       };
 
-      if (isEditing && editingId !== null) {
+      if (isEditingTransaction && editingId !== null) {
         await transactionsApi.update(editingId, payload);
       } else {
         await transactionsApi.create(payload);
@@ -244,7 +290,11 @@ export default function NewTransactionModalScreen() {
     }
   }
 
-  const showCardMode = !isEditing && type === 'EXPENSE' && paymentMethod === 'CARD';
+  const showCardMode =
+    isEditingCardPurchase ||
+    (!isEditingTransaction && type === 'EXPENSE' && paymentMethod === 'CARD');
+  const selectedCardName =
+    cards.find((card) => card.id === creditCardId)?.name ?? null;
 
   return (
     <SafeAreaView style={{ flex: 1, minHeight: 0 }} className="flex-1 min-h-0 bg-brand-black">
@@ -263,50 +313,56 @@ export default function NewTransactionModalScreen() {
               <Ionicons name="arrow-back" size={20} color="#FFFFFF" />
             </Pressable>
             <Text className="font-poppins-semibold text-white text-lg">
-              {isEditing ? 'Editar transação' : 'Nova transação'}
+              {isEditingCardPurchase
+                ? 'Editar compra no cartão'
+                : isEditingTransaction
+                  ? 'Editar transação'
+                  : 'Nova transação'}
             </Text>
             <View className="w-10" />
           </View>
 
-          <View className="flex-row bg-neutral-900 rounded-full p-1">
-            <Pressable
-              onPress={() => handleChangeType('EXPENSE')}
-              className={
-                type === 'EXPENSE'
-                  ? 'flex-1 bg-white rounded-full py-2.5 items-center'
-                  : 'flex-1 rounded-full py-2.5 items-center'
-              }
-            >
-              <Text
+          {!isEditingCardPurchase ? (
+            <View className="flex-row bg-neutral-900 rounded-full p-1">
+              <Pressable
+                onPress={() => handleChangeType('EXPENSE')}
                 className={
                   type === 'EXPENSE'
-                    ? 'font-poppins-semibold text-brand-black text-sm'
-                    : 'font-poppins text-neutral-400 text-sm'
+                    ? 'flex-1 bg-white rounded-full py-2.5 items-center'
+                    : 'flex-1 rounded-full py-2.5 items-center'
                 }
               >
-                Despesa
-              </Text>
-            </Pressable>
+                <Text
+                  className={
+                    type === 'EXPENSE'
+                      ? 'font-poppins-semibold text-brand-black text-sm'
+                      : 'font-poppins text-neutral-400 text-sm'
+                  }
+                >
+                  Despesa
+                </Text>
+              </Pressable>
 
-            <Pressable
-              onPress={() => handleChangeType('INCOME')}
-              className={
-                type === 'INCOME'
-                  ? 'flex-1 bg-white rounded-full py-2.5 items-center'
-                  : 'flex-1 rounded-full py-2.5 items-center'
-              }
-            >
-              <Text
+              <Pressable
+                onPress={() => handleChangeType('INCOME')}
                 className={
                   type === 'INCOME'
-                    ? 'font-poppins-semibold text-brand-black text-sm'
-                    : 'font-poppins text-neutral-400 text-sm'
+                    ? 'flex-1 bg-white rounded-full py-2.5 items-center'
+                    : 'flex-1 rounded-full py-2.5 items-center'
                 }
               >
-                Receita
-              </Text>
-            </Pressable>
-          </View>
+                <Text
+                  className={
+                    type === 'INCOME'
+                      ? 'font-poppins-semibold text-brand-black text-sm'
+                      : 'font-poppins text-neutral-400 text-sm'
+                  }
+                >
+                  Receita
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
         </View>
 
         <View
@@ -466,7 +522,15 @@ export default function NewTransactionModalScreen() {
                     <Text className="font-poppins-semibold text-brand-black text-base mb-3">
                       Cartão de crédito
                     </Text>
-                    {cards.length === 0 ? (
+                    {isEditingCardPurchase ? (
+                      <View className="flex-row flex-wrap gap-2">
+                        <View className="rounded-full px-4 py-2 bg-brand-black border border-brand-black">
+                          <Text className="font-poppins-medium text-white text-sm">
+                            {selectedCardName ?? 'Cartão selecionado'}
+                          </Text>
+                        </View>
+                      </View>
+                    ) : cards.length === 0 ? (
                       <Text className="font-poppins text-brand-muted text-xs">
                         Cadastre um cartão na aba Cartões antes de lançar uma
                         compra parcelada.
@@ -608,7 +672,7 @@ export default function NewTransactionModalScreen() {
         <View className="flex-1 bg-black/50 justify-center px-6">
           <View className="bg-white rounded-3xl p-6 w-full max-w-md self-center">
             <Text className="font-poppins-semibold text-brand-black text-lg">
-              Compra registrada
+              {isEditingCardPurchase ? 'Compra atualizada' : 'Compra registrada'}
             </Text>
             <Text className="font-poppins text-brand-muted text-sm mt-2 mb-6 leading-5">
               {limitWarningMessage}
