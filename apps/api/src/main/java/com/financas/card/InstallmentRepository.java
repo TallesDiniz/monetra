@@ -1,11 +1,14 @@
 package com.financas.card;
 
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface InstallmentRepository extends JpaRepository<Installment, Long> {
+
+    Optional<Installment> findByIdAndCardPurchaseId(Long id, Long cardPurchaseId);
 
     List<Installment> findAllByCardPurchaseIdOrderByInstallmentNumberAsc(Long cardPurchaseId);
 

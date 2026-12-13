@@ -20,6 +20,14 @@ public class CardPurchaseController {
         this.service = service;
     }
 
+    @GetMapping("/{purchaseId}")
+    public CardPurchaseResponse getPurchase(
+            @AuthenticationPrincipal AuthenticatedUser authUser,
+            @PathVariable Long cardId,
+            @PathVariable Long purchaseId) {
+        return service.findById(authUser.userId(), cardId, purchaseId);
+    }
+
     @PostMapping
     public ResponseEntity<CardPurchaseResponse> registerPurchase(
             @AuthenticationPrincipal AuthenticatedUser authUser,
@@ -44,6 +52,16 @@ public class CardPurchaseController {
             @PathVariable Long cardId,
             @PathVariable Long purchaseId) {
         service.delete(authUser.userId(), cardId, purchaseId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{purchaseId}/installments/{installmentId}")
+    public ResponseEntity<Void> removeInstallment(
+            @AuthenticationPrincipal AuthenticatedUser authUser,
+            @PathVariable Long cardId,
+            @PathVariable Long purchaseId,
+            @PathVariable Long installmentId) {
+        service.deleteInstallment(authUser.userId(), cardId, purchaseId, installmentId);
         return ResponseEntity.noContent().build();
     }
 }

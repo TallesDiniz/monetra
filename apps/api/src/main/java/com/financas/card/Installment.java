@@ -57,6 +57,10 @@ public class Installment {
         return installmentNumber;
     }
 
+    public void setInstallmentNumber(int installmentNumber) {
+        this.installmentNumber = installmentNumber;
+    }
+
     public long getAmountCents() {
         return amountCents;
     }
