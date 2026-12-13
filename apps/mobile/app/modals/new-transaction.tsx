@@ -247,10 +247,11 @@ export default function NewTransactionModalScreen() {
   const showCardMode = !isEditing && type === 'EXPENSE' && paymentMethod === 'CARD';
 
   return (
-    <SafeAreaView className="flex-1 bg-brand-black">
+    <SafeAreaView style={{ flex: 1, minHeight: 0 }} className="flex-1 min-h-0 bg-brand-black">
       <StatusBar style="light" />
       <KeyboardAvoidingView
-        className="flex-1 bg-brand-black"
+        style={{ flex: 1, minHeight: 0 }}
+        className="flex-1 min-h-0 bg-brand-black"
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View className="px-6 pt-6 pb-6 bg-brand-black">
@@ -308,14 +309,18 @@ export default function NewTransactionModalScreen() {
           </View>
         </View>
 
-        <View className="flex-1 bg-brand-surface rounded-t-[32px]">
+        <View
+          style={{ flex: 1, minHeight: 0 }}
+          className="flex-1 min-h-0 bg-brand-surface rounded-t-[32px] overflow-hidden"
+        >
           {isLoadingInitial ? (
             <View className="flex-1 items-center justify-center">
               <ActivityIndicator size="large" color="#0A0A0A" />
             </View>
           ) : (
             <ScrollView
-              contentContainerClassName="px-6 pt-7 pb-10"
+              style={{ flex: 1, minHeight: 0 }}
+              contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 28, paddingBottom: 48 }}
               keyboardShouldPersistTaps="handled"
             >
               <View className="w-full max-w-lg self-center gap-5">

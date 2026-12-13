@@ -115,7 +115,7 @@ export default function HomeScreen() {
   const recentTransactions = summary?.recentTransactions ?? [];
 
   return (
-    <SafeAreaView className="flex-1 min-h-0 bg-brand-black">
+    <SafeAreaView style={{ flex: 1, minHeight: 0 }} className="flex-1 min-h-0 bg-brand-black">
       <StatusBar style="light" />
       <View className="flex-1 min-h-0 bg-brand-black">
         <View className="px-6 pt-8 pb-6 bg-brand-black">
@@ -196,6 +196,7 @@ export default function HomeScreen() {
 
         <View className="flex-1 min-h-0 bg-brand-surface rounded-t-[32px] px-6 pt-6 overflow-hidden">
           <ScrollView
+            style={{ flex: 1, minHeight: 0 }}
             className="flex-1 min-h-0"
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingBottom: 120 }}
