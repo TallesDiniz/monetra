@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import {
   createAccountsApi,
   createAnalyticsApi,
@@ -9,10 +10,24 @@ import {
 } from '@financas/shared';
 import { getStoredAccessToken } from './session-storage';
 
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080';
+function resolveApiBaseUrl(): string {
+  if (
+    Platform.OS === 'web' &&
+    typeof globalThis !== 'undefined' &&
+    'location' in globalThis &&
+    globalThis.location &&
+    globalThis.location.hostname !== 'localhost' &&
+    globalThis.location.hostname !== '127.0.0.1'
+  ) {
+    // In production Web (Vercel), route through same-origin /api/* proxy
+    // so HttpOnly cookies are first-party (avoids iOS WebKit third-party cookie blocking).
+    return '';
+  }
+  return process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080';
+}
 
 export const apiClient = createApiClient({
-  baseUrl: API_BASE_URL,
+  baseUrl: resolveApiBaseUrl(),
   getToken: getStoredAccessToken,
 });
 

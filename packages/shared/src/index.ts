@@ -1,7 +1,10 @@
 export { formatCurrency, parseCurrencyToCents } from './utils/currency';
 export {
+  brDateToIso,
   formatMonthYearPtBr,
   formatShortPtBrDate,
+  isoToBrDate,
+  maskBrDateInput,
 } from './utils/date-format';
 export {
   validateChangePasswordForm,

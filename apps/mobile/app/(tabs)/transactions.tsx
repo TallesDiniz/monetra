@@ -247,10 +247,11 @@ export default function TransactionsScreen() {
             </View>
           ) : (
             <FlatList
+              className="flex-1"
               data={transactions}
               keyExtractor={(item) => String(item.id)}
               ItemSeparatorComponent={() => <View className="h-3" />}
-              contentContainerClassName="pb-10"
+              contentContainerStyle={{ paddingBottom: 120 }}
               refreshControl={
                 <RefreshControl
                   refreshing={isRefreshing}

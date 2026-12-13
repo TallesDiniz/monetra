@@ -4,6 +4,10 @@
   "outputDirectory": "apps/mobile/dist",
   "rewrites": [
     {
+      "source": "/api/:path*",
+      "destination": "https://financas-pessoais-api-f2r6.onrender.com/api/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

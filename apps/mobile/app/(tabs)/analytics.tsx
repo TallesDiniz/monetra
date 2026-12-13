@@ -206,8 +206,9 @@ export default function AnalyticsScreen() {
 
         <View className="flex-1 bg-brand-surface rounded-t-[32px] px-6 pt-6">
           <ScrollView
+            className="flex-1"
             showsVerticalScrollIndicator={false}
-            contentContainerClassName="pb-28"
+            contentContainerStyle={{ paddingBottom: 120 }}
             refreshControl={
               <RefreshControl
                 refreshing={isRefreshing}

@@ -394,7 +394,9 @@ export default function CardsScreen() {
             </View>
           ) : (
             <ScrollView
-              contentContainerClassName="pb-10"
+              className="flex-1"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ paddingBottom: 120 }}
               refreshControl={
                 <RefreshControl
                   refreshing={isRefreshing}

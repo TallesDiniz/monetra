@@ -75,8 +75,9 @@ export default function ProfileScreen() {
 
         <View className="flex-1 bg-brand-surface rounded-t-[32px] px-6 pt-6">
           <ScrollView
+            className="flex-1"
             showsVerticalScrollIndicator={false}
-            contentContainerClassName="pb-28"
+            contentContainerStyle={{ paddingBottom: 120 }}
           >
             <View className="gap-3 mb-6">
               {menuItems.map((item) => (

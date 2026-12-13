@@ -16,9 +16,12 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import {
   ApiError,
+  brDateToIso,
   extractDigitsToCents,
   formatCurrency,
   getTodayIsoDate,
+  isoToBrDate,
+  maskBrDateInput,
   validateTransactionForm,
   type AccountResponse,
   type CreditCardResponse,
@@ -52,7 +55,7 @@ export default function NewTransactionModalScreen() {
   );
   const [amountCents, setAmountCents] = useState<number>(0);
   const [description, setDescription] = useState('');
-  const [date, setDate] = useState(getTodayIsoDate());
+  const [date, setDate] = useState(isoToBrDate(getTodayIsoDate()));
 
   const [accounts, setAccounts] = useState<AccountResponse[]>([]);
   const [accountId, setAccountId] = useState<number | null>(null);
@@ -96,7 +99,7 @@ export default function NewTransactionModalScreen() {
           setPaymentMethod('ACCOUNT');
           setAmountCents(existing.amountCents);
           setDescription(existing.description);
-          setDate(existing.date);
+          setDate(isoToBrDate(existing.date));
           setAccountId(existing.accountId);
           setCategoryId(existing.categoryId);
         } else {
@@ -168,14 +171,18 @@ export default function NewTransactionModalScreen() {
     setCardFieldError(null);
 
     const isCardMode = !isEditing && type === 'EXPENSE' && paymentMethod === 'CARD';
+    const isoDate = brDateToIso(date);
 
     const errors = validateTransactionForm({
       amountCents,
       description,
-      date,
+      date: isoDate ?? '',
       accountId: isCardMode ? 1 : accountId,
       categoryId,
     });
+    if (errors.date) {
+      errors.date = 'Informe uma data válida no formato dd-mm-aaaa.';
+    }
     setFieldErrors(errors);
 
     if (isCardMode && creditCardId === null) {
@@ -183,7 +190,7 @@ export default function NewTransactionModalScreen() {
       return;
     }
 
-    if (Object.keys(errors).length > 0 || categoryId === null) {
+    if (Object.keys(errors).length > 0 || categoryId === null || !isoDate) {
       return;
     }
 
@@ -195,7 +202,7 @@ export default function NewTransactionModalScreen() {
           description: description.trim(),
           totalAmountCents: amountCents,
           installmentCount: parsedInstallments,
-          purchaseDate: date.trim(),
+          purchaseDate: isoDate,
         });
 
         if (created.limitExceededWarning && created.warningMessage) {
@@ -216,7 +223,7 @@ export default function NewTransactionModalScreen() {
         categoryId,
         description: description.trim(),
         amountCents,
-        date: date.trim(),
+        date: isoDate,
       };
 
       if (isEditing && editingId !== null) {
@@ -402,15 +409,21 @@ export default function NewTransactionModalScreen() {
 
                   <View>
                     <Text className="font-poppins-medium text-brand-black text-sm mb-2">
-                      {showCardMode ? 'Data da compra (AAAA-MM-DD)' : 'Data (AAAA-MM-DD)'}
+                      {showCardMode ? 'Data da compra (dd-mm-aaaa)' : 'Data (dd-mm-aaaa)'}
                     </Text>
                     <TextInput
                       value={date}
-                      onChangeText={setDate}
-                      placeholder="2027-03-10"
+                      onChangeText={(txt) => {
+                        setDate(maskBrDateInput(txt));
+                        if (fieldErrors.date) {
+                          setFieldErrors((prev) => ({ ...prev, date: undefined }));
+                        }
+                      }}
+                      keyboardType="number-pad"
+                      placeholder="13-12-2026"
                       placeholderTextColor="#9CA3AF"
                       editable={!isSubmitting}
-                      className="bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins text-brand-black text-sm"
+                      className="bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins text-brand-black text-base"
                     />
                     {fieldErrors.date ? (
                       <Text className="font-poppins text-neutral-700 text-xs mt-1.5">
