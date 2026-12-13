@@ -71,10 +71,11 @@ export default function ChangePasswordModalScreen() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-brand-black">
+    <SafeAreaView style={{ flex: 1, minHeight: 0 }} className="flex-1 min-h-0 bg-brand-black">
       <StatusBar style="light" />
       <KeyboardAvoidingView
-        className="flex-1 bg-brand-black"
+        style={{ flex: 1, minHeight: 0 }}
+        className="flex-1 min-h-0 bg-brand-black"
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View className="px-6 pt-6 pb-6 bg-brand-black">
@@ -97,10 +98,14 @@ export default function ChangePasswordModalScreen() {
           </Text>
         </View>
 
-        <View className="flex-1 bg-brand-surface rounded-t-[32px] px-6 pt-6">
+        <View
+          style={{ flex: 1, minHeight: 0 }}
+          className="flex-1 min-h-0 bg-brand-surface rounded-t-[32px] px-6 pt-6 overflow-hidden"
+        >
           <ScrollView
+            style={{ flex: 1, minHeight: 0 }}
             showsVerticalScrollIndicator={false}
-            contentContainerClassName="pb-10"
+            contentContainerStyle={{ paddingBottom: 48 }}
           >
             {formError ? (
               <View className="mb-4 rounded-2xl bg-neutral-200 border border-neutral-400 px-4 py-3">

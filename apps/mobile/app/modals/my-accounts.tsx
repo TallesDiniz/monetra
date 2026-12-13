@@ -134,9 +134,9 @@ export default function MyAccountsModalScreen() {
     .reduce((sum, acc) => sum + acc.currentBalanceCents, 0);
 
   return (
-    <SafeAreaView className="flex-1 bg-brand-black">
+    <SafeAreaView style={{ flex: 1, minHeight: 0 }} className="flex-1 min-h-0 bg-brand-black">
       <StatusBar style="light" />
-      <View className="flex-1 bg-brand-black">
+      <View style={{ flex: 1, minHeight: 0 }} className="flex-1 min-h-0 bg-brand-black">
         <View className="px-6 pt-6 pb-6 bg-brand-black">
           <View className="flex-row items-center justify-between">
             <Pressable
@@ -170,7 +170,10 @@ export default function MyAccountsModalScreen() {
           </View>
         </View>
 
-        <View className="flex-1 bg-brand-surface rounded-t-[32px] px-6 pt-6">
+        <View
+          style={{ flex: 1, minHeight: 0 }}
+          className="flex-1 min-h-0 bg-brand-surface rounded-t-[32px] px-6 pt-6 overflow-hidden"
+        >
           <View className="flex-row items-center justify-between mb-4">
             <Text className="font-poppins-semibold text-brand-black text-sm">
               Contas e carteiras
@@ -199,8 +202,9 @@ export default function MyAccountsModalScreen() {
             </View>
           ) : (
             <ScrollView
+              style={{ flex: 1, minHeight: 0 }}
               showsVerticalScrollIndicator={false}
-              contentContainerClassName="pb-10 gap-3"
+              contentContainerStyle={{ paddingBottom: 48, gap: 12 }}
               refreshControl={
                 <RefreshControl
                   refreshing={isRefreshing}
