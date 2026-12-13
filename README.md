@@ -3,6 +3,8 @@
 Aplicação gratuita (custo **R$ 0,00**) de controle financeiro pessoal para **celular (iOS/Android)** e **navegador (Web)** com a mesma conta sincronizada em tempo real.
 
 > **Status:** Fase 1 (MVP) **concluída e publicada em produção** (PostgreSQL no Supabase + API Spring Boot no Render + Web na Vercel).
+>
+> **Acesse a aplicação Web:** [financas-pessoais-jet-three.vercel.app](https://financas-pessoais-jet-three.vercel.app/)
 
 ---
 
