@@ -149,9 +149,9 @@ export default function AnalyticsScreen() {
   const totalCategoryCents = categoryData?.totalAmountCents ?? 0;
 
   return (
-    <SafeAreaView className="flex-1 bg-brand-black">
+    <SafeAreaView className="flex-1 min-h-0 bg-brand-black">
       <StatusBar style="light" />
-      <View className="flex-1 bg-brand-black">
+      <View className="flex-1 min-h-0 bg-brand-black">
         <View className="px-6 pt-8 pb-6 bg-brand-black">
           <Text className="font-poppins-bold text-white text-2xl">
             Análises
@@ -204,9 +204,9 @@ export default function AnalyticsScreen() {
           </View>
         </View>
 
-        <View className="flex-1 bg-brand-surface rounded-t-[32px] px-6 pt-6">
+        <View className="flex-1 min-h-0 bg-brand-surface rounded-t-[32px] px-6 pt-6 overflow-hidden">
           <ScrollView
-            className="flex-1"
+            className="flex-1 min-h-0"
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingBottom: 120 }}
             refreshControl={

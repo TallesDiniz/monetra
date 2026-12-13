@@ -135,9 +135,9 @@ export default function TransactionsScreen() {
     .reduce((acc, t) => acc + t.amountCents, 0);
 
   return (
-    <SafeAreaView className="flex-1 bg-brand-black">
+    <SafeAreaView className="flex-1 min-h-0 bg-brand-black">
       <StatusBar style="light" />
-      <View className="flex-1 bg-brand-black">
+      <View className="flex-1 min-h-0 bg-brand-black">
         <View className="px-6 pt-8 pb-6 bg-brand-black">
           <View className="flex-row items-center justify-between">
             <Text className="font-poppins-bold text-white text-2xl">
@@ -193,7 +193,7 @@ export default function TransactionsScreen() {
           </View>
         </View>
 
-        <View className="flex-1 bg-brand-surface rounded-t-[32px] px-6 pt-6">
+        <View className="flex-1 min-h-0 bg-brand-surface rounded-t-[32px] px-6 pt-6 overflow-hidden">
           <View className="flex-row bg-white rounded-full p-1 border border-brand-border mb-5">
             {(
               [
@@ -247,7 +247,7 @@ export default function TransactionsScreen() {
             </View>
           ) : (
             <FlatList
-              className="flex-1"
+              className="flex-1 min-h-0"
               data={transactions}
               keyExtractor={(item) => String(item.id)}
               ItemSeparatorComponent={() => <View className="h-3" />}
