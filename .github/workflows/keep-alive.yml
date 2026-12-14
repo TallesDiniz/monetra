@@ -1,0 +1,21 @@
+name: Keep Render API Alive (08h-23h BRT)
+
+on:
+  schedule:
+    # Render Free hiberna após 15 min sem tráfego.
+    # 08:00 às 22:56 America/Sao_Paulo (UTC-3) = 11:00 às 01:56 UTC.
+    - cron: '*/14 11-23,0-1 * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    name: Ping API Healthcheck
+    if: ${{ vars.API_HEALTH_URL != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping /api/v1/health
+        env:
+          API_HEALTH_URL: ${{ vars.API_HEALTH_URL }}
+        run: |
+          curl --fail --silent --show-error --max-time 60 "$API_HEALTH_URL"
+          echo ""

@@ -40,6 +40,21 @@ O repositório já possui `apps/api/Dockerfile` (multi-stage, Java 17, timezone 
 
 > **Observação sobre plano gratuito:** no Render Free, o serviço entra em repouso após 15 minutos sem tráfego e leva ~30–50s para acordar na primeira requisição.
 
+### 2.1 Manter a API acordada (08h às 23h — custo R$ 0,00)
+
+Para evitar a demora de *cold start* durante o uso diário sem pagar pelo plano pago do Render, configure um ping periódico no endpoint público `GET https://<sua-api>.onrender.com/api/v1/health`:
+
+- **Opção A (Recomendada): `cron-job.org` (gratuito, sem gastar cota do GitHub Actions)**
+  1. Crie uma conta gratuita em `cron-job.org` → **Create cronjob**.
+  2. **URL:** `https://<sua-api>.onrender.com/api/v1/health`
+  3. **Execution schedule:** a cada `10` minutos (ou `12` minutos), filtrando horas de `08` a `23` no fuso `America/Sao_Paulo` (ou `11` a `01` em UTC).
+  4. Salve. O Render recebe um ping antes dos 15 minutos de inatividade e permanece acordado nesse período.
+
+- **Opção B: GitHub Actions (já versionado no repositório)**
+  1. O workflow [.github/workflows/keep-alive.yml](../.github/workflows/keep-alive.yml) faz `curl` a cada 14 minutos entre `08:00` e `23:00` (`America/Sao_Paulo`).
+  2. Para ativá-lo, acesse no GitHub: **Settings → Secrets and variables → Actions → Variables** e crie `API_HEALTH_URL` com o valor `https://<sua-api>.onrender.com/api/v1/health`.
+  3. **Atenção à cota:** em repositórios privados, o plano gratuito do GitHub inclui **2.000 minutos/mês** de Actions (cada execução consome no mínimo 1 min). Rodar 15h/dia todos os dias pode ultrapassar essa cota mensal; por isso a **Opção A** é recomendada para uso contínuo.
+
 ---
 
 ## 3. Frontend Web (Vercel ou Cloudflare Pages — Plano Gratuito)
