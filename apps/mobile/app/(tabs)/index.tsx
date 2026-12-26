@@ -180,8 +180,9 @@ export default function HomeScreen() {
           <View className="mt-5">
             <AnimatedProgressBar
               percent={expenseRatioPercent}
-              trackClassName="h-3 w-full rounded-full bg-neutral-800 overflow-hidden"
-              fillClassName="h-full rounded-full bg-white"
+              trackHeight={12}
+              trackColor="#262626"
+              fillColor="#FFFFFF"
             />
             <View className="flex-row items-center justify-between mt-2">
               <AnimatedCurrencyText
@@ -284,9 +285,9 @@ export default function HomeScreen() {
 
             {isLoading && !summary ? (
               <View className="gap-4">
-                <SkeletonBlock className="h-28 rounded-2xl" />
-                <SkeletonBlock className="h-20 rounded-2xl" />
-                <SkeletonBlock className="h-20 rounded-2xl" />
+                <SkeletonBlock height={112} />
+                <SkeletonBlock height={80} />
+                <SkeletonBlock height={80} />
               </View>
             ) : (
               <FadeInView>

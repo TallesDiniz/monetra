@@ -295,8 +295,8 @@ export default function AnalyticsScreen() {
 
             {isLoading && !balance ? (
               <View className="gap-5">
-                <SkeletonBlock className="h-56 rounded-2xl" />
-                <SkeletonBlock className="h-52 rounded-2xl" />
+                <SkeletonBlock height={224} />
+                <SkeletonBlock height={208} />
               </View>
             ) : (
               <FadeInView>
@@ -365,19 +365,15 @@ export default function AnalyticsScreen() {
                               >
                                 <AnimatedVerticalBar
                                   height={incomeHeight}
-                                  className={
-                                    isYearly
-                                      ? 'w-2 rounded-t-sm bg-brand-black'
-                                      : 'w-3.5 rounded-t-md bg-brand-black'
-                                  }
+                                  width={isYearly ? 8 : 14}
+                                  color="#0A0A0A"
+                                  radius={isYearly ? 3 : 6}
                                 />
                                 <AnimatedVerticalBar
                                   height={expenseHeight}
-                                  className={
-                                    isYearly
-                                      ? 'w-2 rounded-t-sm bg-neutral-400'
-                                      : 'w-3.5 rounded-t-md bg-neutral-400'
-                                  }
+                                  width={isYearly ? 8 : 14}
+                                  color="#A3A3A3"
+                                  radius={isYearly ? 3 : 6}
                                 />
                               </View>
                               <Text
@@ -511,8 +507,8 @@ export default function AnalyticsScreen() {
                             </View>
                             <AnimatedProgressBar
                               percent={barWidthPercent}
-                              trackClassName="h-2.5 w-full rounded-full bg-brand-surface overflow-hidden"
-                              fillClassName="h-full rounded-full"
+                              trackHeight={10}
+                              trackColor="#F5F5F5"
                               fillColor={shade}
                             />
                           </View>

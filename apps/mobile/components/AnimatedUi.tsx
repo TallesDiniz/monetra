@@ -13,6 +13,48 @@ import { formatCurrency } from '@financas/shared';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
+function useAnimatedNumber(target: number, durationMs: number, initialValue: number): number {
+  const [displayValue, setDisplayValue] = useState(initialValue);
+  const currentRef = useRef(initialValue);
+
+  useEffect(() => {
+    const startValue = currentRef.current;
+    if (startValue === target) {
+      setDisplayValue(target);
+      return;
+    }
+
+    let frameId: number | null = null;
+    const startTime = Date.now();
+
+    function step() {
+      const elapsed = Date.now() - startTime;
+      const progress = Math.min(1, elapsed / durationMs);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const next = startValue + (target - startValue) * eased;
+      currentRef.current = next;
+      setDisplayValue(next);
+
+      if (progress < 1) {
+        frameId = requestAnimationFrame(step);
+      } else {
+        currentRef.current = target;
+        setDisplayValue(target);
+      }
+    }
+
+    frameId = requestAnimationFrame(step);
+    return () => {
+      if (frameId !== null) {
+        cancelAnimationFrame(frameId);
+      }
+      currentRef.current = target;
+    };
+  }, [target, durationMs]);
+
+  return displayValue;
+}
+
 interface AnimatedCurrencyTextProps extends Omit<TextProps, 'children'> {
   cents: number;
   durationMs?: number;
@@ -30,43 +72,8 @@ export function AnimatedCurrencyText({
   className,
   ...textProps
 }: AnimatedCurrencyTextProps) {
-  const [displayCents, setDisplayCents] = useState(cents);
-  const fromCentsRef = useRef(cents);
-
-  useEffect(() => {
-    const startValue = fromCentsRef.current;
-    const endValue = cents;
-    if (startValue === endValue) {
-      setDisplayCents(endValue);
-      return;
-    }
-
-    let frameId: number | null = null;
-    const startTime = Date.now();
-
-    function step() {
-      const elapsed = Date.now() - startTime;
-      const progress = Math.min(1, elapsed / durationMs);
-      // Ease-out cubic
-      const eased = 1 - Math.pow(1 - progress, 3);
-      const current = Math.round(startValue + (endValue - startValue) * eased);
-      setDisplayCents(current);
-
-      if (progress < 1) {
-        frameId = requestAnimationFrame(step);
-      } else {
-        fromCentsRef.current = endValue;
-      }
-    }
-
-    frameId = requestAnimationFrame(step);
-    return () => {
-      if (frameId !== null) {
-        cancelAnimationFrame(frameId);
-      }
-      fromCentsRef.current = endValue;
-    };
-  }, [cents, durationMs]);
+  const animated = useAnimatedNumber(cents, durationMs, cents);
+  const displayCents = Math.round(animated);
 
   return (
     <Text {...textProps} className={className}>
@@ -79,46 +86,45 @@ export function AnimatedCurrencyText({
 interface AnimatedProgressBarProps {
   percent: number;
   durationMs?: number;
-  trackClassName?: string;
-  fillClassName?: string;
+  trackHeight?: number;
+  trackColor?: string;
   fillColor?: string;
+  trackClassName?: string;
 }
 
 /**
- * Smoothly animates horizontal pill/progress bar width from 0% to target percent.
+ * Smoothly animates horizontal pill/progress bar width using plain View + inline styles
+ * so it works reliably across NativeWind v4, iOS, Android, and Web.
  */
 export function AnimatedProgressBar({
   percent,
   durationMs = 450,
-  trackClassName = 'h-3 w-full rounded-full bg-neutral-800 overflow-hidden',
-  fillClassName = 'h-full rounded-full bg-white',
-  fillColor,
+  trackHeight = 12,
+  trackColor = '#262626',
+  fillColor = '#FFFFFF',
+  trackClassName,
 }: AnimatedProgressBarProps) {
   const clamped = Math.min(100, Math.max(0, percent));
-  const animatedPercent = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.timing(animatedPercent, {
-      toValue: clamped,
-      duration: durationMs,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
-    }).start();
-  }, [animatedPercent, clamped, durationMs]);
-
-  const widthInterpolated = animatedPercent.interpolate({
-    inputRange: [0, 100],
-    outputRange: ['0%', '100%'],
-  });
+  const animatedPercent = useAnimatedNumber(clamped, durationMs, 0);
 
   return (
-    <View className={trackClassName}>
-      <Animated.View
-        style={[
-          { width: widthInterpolated },
-          fillColor ? { backgroundColor: fillColor } : undefined,
-        ]}
-        className={fillClassName}
+    <View
+      className={trackClassName}
+      style={{
+        height: trackHeight,
+        width: '100%',
+        borderRadius: 9999,
+        backgroundColor: trackColor,
+        overflow: 'hidden',
+      }}
+    >
+      <View
+        style={{
+          width: `${Math.min(100, Math.max(0, animatedPercent))}%`,
+          height: '100%',
+          borderRadius: 9999,
+          backgroundColor: fillColor,
+        }}
       />
     </View>
   );
@@ -126,30 +132,36 @@ export function AnimatedProgressBar({
 
 interface AnimatedVerticalBarProps {
   height: number;
+  width: number;
+  color: string;
+  radius?: number;
   durationMs?: number;
-  className?: string;
 }
 
 /**
- * Smoothly animates vertical bar height for the monochrome balance chart.
+ * Smoothly animates vertical bar height for the monochrome balance chart
+ * using plain View + inline styles for full Web/NativeWind compatibility.
  */
 export function AnimatedVerticalBar({
   height,
+  width,
+  color,
+  radius = 6,
   durationMs = 420,
-  className,
 }: AnimatedVerticalBarProps) {
-  const animatedHeight = useRef(new Animated.Value(4)).current;
+  const animatedHeight = useAnimatedNumber(height, durationMs, 4);
 
-  useEffect(() => {
-    Animated.timing(animatedHeight, {
-      toValue: height,
-      duration: durationMs,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
-    }).start();
-  }, [animatedHeight, height, durationMs]);
-
-  return <Animated.View style={{ height: animatedHeight }} className={className} />;
+  return (
+    <View
+      style={{
+        height: Math.max(4, animatedHeight),
+        width,
+        backgroundColor: color,
+        borderTopLeftRadius: radius,
+        borderTopRightRadius: radius,
+      }}
+    />
+  );
 }
 
 interface FadeInViewProps {
@@ -167,7 +179,7 @@ interface FadeInViewProps {
 export function FadeInView({
   children,
   delayMs = 0,
-  durationMs = 320,
+  durationMs = 300,
   offsetY = 10,
   className,
   style,
@@ -205,14 +217,19 @@ export function FadeInView({
 }
 
 interface SkeletonBlockProps {
-  className?: string;
+  height?: number;
+  borderRadius?: number;
   dark?: boolean;
 }
 
 /**
  * Monochrome pulsing placeholder used while data is loading.
  */
-export function SkeletonBlock({ className = 'h-16 rounded-2xl', dark = false }: SkeletonBlockProps) {
+export function SkeletonBlock({
+  height = 64,
+  borderRadius = 16,
+  dark = false,
+}: SkeletonBlockProps) {
   const opacity = useRef(new Animated.Value(0.45)).current;
 
   useEffect(() => {
@@ -238,8 +255,13 @@ export function SkeletonBlock({ className = 'h-16 rounded-2xl', dark = false }: 
 
   return (
     <Animated.View
-      style={{ opacity }}
-      className={`${dark ? 'bg-neutral-800' : 'bg-neutral-200'} ${className}`}
+      style={{
+        opacity,
+        height,
+        width: '100%',
+        borderRadius,
+        backgroundColor: dark ? '#262626' : '#E5E5E5',
+      }}
     />
   );
 }
