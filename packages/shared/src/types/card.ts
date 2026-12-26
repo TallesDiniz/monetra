@@ -4,6 +4,8 @@ export interface CreditCardResponse {
   id: number;
   name: string;
   limitCents: number;
+  usedLimitCents: number;
+  remainingLimitCents: number;
   closingDay: number;
   dueDay: number;
   archived: boolean;

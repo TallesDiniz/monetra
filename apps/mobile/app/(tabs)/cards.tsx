@@ -67,6 +67,16 @@ export default function CardsScreen() {
   >(null);
 
   const selectedCard = cards.find((c) => c.id === selectedCardId) ?? null;
+  const usedLimitPercent =
+    selectedCard && selectedCard.limitCents > 0
+      ? Math.min(
+          100,
+          Math.max(
+            0,
+            Math.round((selectedCard.usedLimitCents / selectedCard.limitCents) * 100)
+          )
+        )
+      : 0;
 
   const fetchCards = useCallback(async () => {
     setIsLoadingCards(true);
@@ -259,7 +269,7 @@ export default function CardsScreen() {
         selectedItem.installmentId
       );
       setSelectedItem(null);
-      await fetchInvoice(selectedCardId, false);
+      await Promise.all([fetchCards(), fetchInvoice(selectedCardId, false)]);
     } catch (err) {
       setItemError(
         err instanceof ApiError
@@ -280,7 +290,7 @@ export default function CardsScreen() {
     try {
       await creditCardsApi.deletePurchase(selectedCardId, selectedItem.purchaseId);
       setSelectedItem(null);
-      await fetchInvoice(selectedCardId, false);
+      await Promise.all([fetchCards(), fetchInvoice(selectedCardId, false)]);
     } catch (err) {
       setItemError(
         err instanceof ApiError
@@ -366,13 +376,13 @@ export default function CardsScreen() {
           {selectedCard ? (
             <View className="mt-5 bg-neutral-900 rounded-2xl p-4 border border-neutral-800">
               <View className="flex-row items-center justify-between">
-                <View>
+                <View className="flex-1 pr-3">
                   <Text className="font-poppins-semibold text-white text-base">
                     {selectedCard.name}
                   </Text>
                   <Text className="font-poppins text-neutral-400 text-xs mt-0.5">
-                    Limite {formatCurrency(selectedCard.limitCents)} · Fecha dia{' '}
-                    {selectedCard.closingDay} · Vence dia {selectedCard.dueDay}
+                    Fecha dia {selectedCard.closingDay} · Vence dia{' '}
+                    {selectedCard.dueDay}
                   </Text>
                 </View>
 
@@ -389,6 +399,40 @@ export default function CardsScreen() {
                   >
                     <Ionicons name="archive-outline" size={16} color="#FFFFFF" />
                   </Pressable>
+                </View>
+              </View>
+
+              <View className="mt-4 pt-3.5 border-t border-neutral-800">
+                <View className="flex-row items-end justify-between">
+                  <View>
+                    <Text className="font-poppins text-neutral-400 text-[11px]">
+                      Limite disponível
+                    </Text>
+                    <Text className="font-poppins-bold text-white text-lg mt-0.5">
+                      {formatCurrency(selectedCard.remainingLimitCents)}
+                    </Text>
+                  </View>
+
+                  <View className="items-end">
+                    {selectedCard.remainingLimitCents < 0 ? (
+                      <View className="bg-white rounded-full px-2.5 py-0.5 mb-1">
+                        <Text className="font-poppins-semibold text-brand-black text-[10px]">
+                          Limite excedido
+                        </Text>
+                      </View>
+                    ) : null}
+                    <Text className="font-poppins text-neutral-400 text-[11px]">
+                      Usado {formatCurrency(selectedCard.usedLimitCents)} de{' '}
+                      {formatCurrency(selectedCard.limitCents)}
+                    </Text>
+                  </View>
+                </View>
+
+                <View className="h-2 rounded-full bg-neutral-800 overflow-hidden mt-2.5">
+                  <View
+                    style={{ width: `${usedLimitPercent}%` }}
+                    className="h-full rounded-full bg-white"
+                  />
                 </View>
               </View>
 
@@ -446,7 +490,10 @@ export default function CardsScreen() {
                   refreshing={isRefreshing}
                   onRefresh={() => {
                     if (selectedCardId !== null) {
-                      void fetchInvoice(selectedCardId, true);
+                      void Promise.all([
+                        fetchCards(),
+                        fetchInvoice(selectedCardId, true),
+                      ]);
                     }
                   }}
                   tintColor="#0A0A0A"
