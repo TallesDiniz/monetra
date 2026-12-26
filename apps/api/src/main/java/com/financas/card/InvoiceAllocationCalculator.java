@@ -135,6 +135,75 @@ public final class InvoiceAllocationCalculator {
         return result;
     }
 
+    /**
+     * Normalizes raw category subtotals (which may include negative refund entries such as
+     * "Estorno na fatura" under "Outros") into strictly positive subtotals summing to the exact
+     * net invoice total, absorbing any net negative category credit proportionally across positive
+     * categories using exact integer arithmetic + largest remainder.
+     */
+    public static Map<Long, Long> normalizeCategorySubtotals(Map<Long, Long> rawSubtotalsCents) {
+        if (rawSubtotalsCents == null || rawSubtotalsCents.isEmpty()) {
+            return Map.of();
+        }
+
+        long positiveSum = 0L;
+        long negativeCredit = 0L;
+        Map<Long, Long> positives = new LinkedHashMap<>();
+
+        for (Map.Entry<Long, Long> entry : rawSubtotalsCents.entrySet()) {
+            long value = entry.getValue() == null ? 0L : entry.getValue();
+            if (value > 0L) {
+                positives.put(entry.getKey(), value);
+                positiveSum = Math.addExact(positiveSum, value);
+            } else if (value < 0L) {
+                negativeCredit = Math.addExact(negativeCredit, -value);
+            }
+        }
+
+        long netTotal = positiveSum - negativeCredit;
+        if (netTotal <= 0L || positives.isEmpty()) {
+            return Map.of();
+        }
+        if (negativeCredit == 0L) {
+            return positives;
+        }
+
+        BigInteger bigNetTotal = BigInteger.valueOf(netTotal);
+        BigInteger bigPositiveSum = BigInteger.valueOf(positiveSum);
+        List<CategoryShare> shares = new ArrayList<>(positives.size());
+        long sumFloors = 0L;
+
+        for (Map.Entry<Long, Long> entry : positives.entrySet()) {
+            BigInteger[] divAndRem = bigNetTotal
+                    .multiply(BigInteger.valueOf(entry.getValue()))
+                    .divideAndRemainder(bigPositiveSum);
+            long floor = divAndRem[0].longValueExact();
+            sumFloors = Math.addExact(sumFloors, floor);
+            shares.add(new CategoryShare(entry.getKey(), floor, divAndRem[1]));
+        }
+
+        long missingCents = Math.subtractExact(netTotal, sumFloors);
+        shares.sort(Comparator.comparing(CategoryShare::remainder).reversed()
+                .thenComparing(CategoryShare::categoryId));
+
+        Map<Long, Long> adjusted = new HashMap<>(shares.size());
+        for (int i = 0; i < shares.size(); i++) {
+            CategoryShare share = shares.get(i);
+            long amount = i < missingCents ? Math.addExact(share.floor(), 1L) : share.floor();
+            if (amount > 0L) {
+                adjusted.put(share.categoryId(), amount);
+            }
+        }
+
+        List<Long> sortedIds = new ArrayList<>(adjusted.keySet());
+        sortedIds.sort(Comparator.naturalOrder());
+        Map<Long, Long> result = new LinkedHashMap<>();
+        for (Long id : sortedIds) {
+            result.put(id, adjusted.get(id));
+        }
+        return result;
+    }
+
     private record CategoryShare(Long categoryId, long floor, BigInteger remainder) {
     }
 }

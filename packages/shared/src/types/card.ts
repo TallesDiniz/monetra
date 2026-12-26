@@ -105,7 +105,19 @@ export interface OpenInvoiceSummaryResponse {
   status: InvoiceStatus;
 }
 
+export interface UpdateInvoiceRequest {
+  closingDate: string;
+  dueDate: string;
+  totalAmountCents: number;
+}
+
 export interface CreateInvoicePaymentRequest {
+  accountId: number;
+  amountCents: number;
+  paymentDate: string;
+}
+
+export interface UpdateInvoicePaymentRequest {
   accountId: number;
   amountCents: number;
   paymentDate: string;

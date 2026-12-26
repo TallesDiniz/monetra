@@ -15,20 +15,24 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import {
   ApiError,
+  brDateToIso,
   extractDigitsToCents,
   formatCurrency,
   formatInvoiceStatusPtBr,
   formatMonthYearPtBr,
   formatShortPtBrDate,
+  isoToBrDate,
+  maskBrDateInput,
   toYearMonth,
   validateCreditCardForm,
+  type AccountResponse,
   type CreditCardFormErrors,
   type CreditCardResponse,
   type InvoiceDetailResponse,
   type InvoiceItemResponse,
   type InvoicePaymentResponse,
 } from '@financas/shared';
-import { creditCardsApi } from '../../services/api';
+import { accountsApi, creditCardsApi } from '../../services/api';
 
 export default function CardsScreen() {
   const router = useRouter();
@@ -65,6 +69,24 @@ export default function CardsScreen() {
   const [deletingAction, setDeletingAction] = useState<
     'purchase' | 'installment' | null
   >(null);
+
+  // Edit invoice modal
+  const [editInvoiceModalOpen, setEditInvoiceModalOpen] = useState(false);
+  const [editInvoiceTotalCents, setEditInvoiceTotalCents] = useState(0);
+  const [editInvoiceClosingDate, setEditInvoiceClosingDate] = useState('');
+  const [editInvoiceDueDate, setEditInvoiceDueDate] = useState('');
+  const [editInvoiceError, setEditInvoiceError] = useState<string | null>(null);
+  const [isSavingInvoice, setIsSavingInvoice] = useState(false);
+
+  // Edit / Delete payment modal
+  const [accounts, setAccounts] = useState<AccountResponse[]>([]);
+  const [selectedPayment, setSelectedPayment] =
+    useState<InvoicePaymentResponse | null>(null);
+  const [editPaymentAccountId, setEditPaymentAccountId] = useState<number | null>(null);
+  const [editPaymentAmountCents, setEditPaymentAmountCents] = useState(0);
+  const [editPaymentDate, setEditPaymentDate] = useState('');
+  const [editPaymentError, setEditPaymentError] = useState<string | null>(null);
+  const [paymentAction, setPaymentAction] = useState<'save' | 'delete' | null>(null);
 
   const selectedCard = cards.find((c) => c.id === selectedCardId) ?? null;
   const usedLimitPercent =
@@ -299,6 +321,139 @@ export default function CardsScreen() {
       );
     } finally {
       setDeletingAction(null);
+    }
+  }
+
+  function openEditInvoiceModal() {
+    if (!invoice) {
+      return;
+    }
+    setEditInvoiceTotalCents(invoice.totalAmountCents);
+    setEditInvoiceClosingDate(isoToBrDate(invoice.closingDate));
+    setEditInvoiceDueDate(isoToBrDate(invoice.dueDate));
+    setEditInvoiceError(null);
+    setEditInvoiceModalOpen(true);
+  }
+
+  async function handleSaveInvoice() {
+    if (!invoice || selectedCardId === null) {
+      return;
+    }
+    setEditInvoiceError(null);
+    const closingIso = brDateToIso(editInvoiceClosingDate);
+    const dueIso = brDateToIso(editInvoiceDueDate);
+
+    if (!closingIso) {
+      setEditInvoiceError('Informe uma data de fechamento válida (dd-mm-aaaa).');
+      return;
+    }
+    if (!dueIso) {
+      setEditInvoiceError('Informe uma data de vencimento válida (dd-mm-aaaa).');
+      return;
+    }
+    if (editInvoiceTotalCents < invoice.paidAmountCents) {
+      setEditInvoiceError(
+        'O valor total da fatura não pode ser menor que o valor já pago.'
+      );
+      return;
+    }
+
+    setIsSavingInvoice(true);
+    try {
+      await creditCardsApi.updateInvoice(selectedCardId, invoice.yearMonth, {
+        closingDate: closingIso,
+        dueDate: dueIso,
+        totalAmountCents: editInvoiceTotalCents,
+      });
+      setEditInvoiceModalOpen(false);
+      await Promise.all([fetchCards(), fetchInvoice(selectedCardId, false)]);
+    } catch (err) {
+      setEditInvoiceError(
+        err instanceof ApiError
+          ? err.message
+          : 'Não foi possível atualizar a fatura.'
+      );
+    } finally {
+      setIsSavingInvoice(false);
+    }
+  }
+
+  async function openPaymentModal(payment: InvoicePaymentResponse) {
+    setSelectedPayment(payment);
+    setEditPaymentAccountId(payment.accountId);
+    setEditPaymentAmountCents(payment.amountCents);
+    setEditPaymentDate(isoToBrDate(payment.paymentDate));
+    setEditPaymentError(null);
+    if (accounts.length === 0) {
+      try {
+        const list = await accountsApi.list(false);
+        setAccounts(list);
+      } catch {
+        // Keep current account selectable even if list fails
+      }
+    }
+  }
+
+  async function handleSavePayment() {
+    if (!selectedPayment || selectedCardId === null || editPaymentAccountId === null) {
+      return;
+    }
+    setEditPaymentError(null);
+    const isoDate = brDateToIso(editPaymentDate);
+    if (!isoDate) {
+      setEditPaymentError('Informe uma data de pagamento válida (dd-mm-aaaa).');
+      return;
+    }
+    if (editPaymentAmountCents <= 0) {
+      setEditPaymentError('Informe um valor de pagamento maior que zero.');
+      return;
+    }
+
+    setPaymentAction('save');
+    try {
+      await creditCardsApi.updateInvoicePayment(
+        selectedPayment.invoiceId,
+        selectedPayment.id,
+        {
+          accountId: editPaymentAccountId,
+          amountCents: editPaymentAmountCents,
+          paymentDate: isoDate,
+        }
+      );
+      setSelectedPayment(null);
+      await Promise.all([fetchCards(), fetchInvoice(selectedCardId, false)]);
+    } catch (err) {
+      setEditPaymentError(
+        err instanceof ApiError
+          ? err.message
+          : 'Não foi possível atualizar o pagamento.'
+      );
+    } finally {
+      setPaymentAction(null);
+    }
+  }
+
+  async function handleDeletePayment() {
+    if (!selectedPayment || selectedCardId === null) {
+      return;
+    }
+    setEditPaymentError(null);
+    setPaymentAction('delete');
+    try {
+      await creditCardsApi.deleteInvoicePayment(
+        selectedPayment.invoiceId,
+        selectedPayment.id
+      );
+      setSelectedPayment(null);
+      await Promise.all([fetchCards(), fetchInvoice(selectedCardId, false)]);
+    } catch (err) {
+      setEditPaymentError(
+        err instanceof ApiError
+          ? err.message
+          : 'Não foi possível excluir o pagamento.'
+      );
+    } finally {
+      setPaymentAction(null);
     }
   }
 
@@ -539,10 +694,22 @@ export default function CardsScreen() {
                       <Text className="font-poppins text-brand-muted text-xs">
                         Total da fatura
                       </Text>
-                      <View className="bg-brand-surface border border-brand-border rounded-full px-3 py-1">
-                        <Text className="font-poppins-medium text-brand-black text-xs">
-                          {formatInvoiceStatusPtBr(invoice.status)}
-                        </Text>
+                      <View className="flex-row items-center gap-2">
+                        <View className="bg-brand-surface border border-brand-border rounded-full px-3 py-1">
+                          <Text className="font-poppins-medium text-brand-black text-xs">
+                            {formatInvoiceStatusPtBr(invoice.status)}
+                          </Text>
+                        </View>
+                        <Pressable
+                          onPress={openEditInvoiceModal}
+                          className="w-8 h-8 rounded-full bg-brand-surface border border-brand-border items-center justify-center active:opacity-80"
+                        >
+                          <Ionicons
+                            name="pencil-outline"
+                            size={14}
+                            color="#0A0A0A"
+                          />
+                        </Pressable>
                       </View>
                     </View>
 
@@ -629,7 +796,11 @@ export default function CardsScreen() {
                         >
                           <View className="w-11 h-11 rounded-xl bg-brand-surface border border-brand-border items-center justify-center mr-3.5">
                             <Ionicons
-                              name="card-outline"
+                              name={
+                                item.amountCents < 0
+                                  ? 'return-down-back-outline'
+                                  : 'card-outline'
+                              }
                               size={18}
                               color="#0A0A0A"
                             />
@@ -653,7 +824,9 @@ export default function CardsScreen() {
                           </View>
 
                           <Text className="font-poppins-semibold text-brand-black text-sm">
-                            {formatCurrency(-item.amountCents)}
+                            {item.amountCents < 0
+                              ? `+ ${formatCurrency(-item.amountCents)}`
+                              : formatCurrency(-item.amountCents)}
                           </Text>
                         </Pressable>
                       ))}
@@ -667,9 +840,10 @@ export default function CardsScreen() {
                       </Text>
                       <View className="gap-3">
                         {invoicePayments.map((payment) => (
-                          <View
+                          <Pressable
                             key={payment.id}
-                            className="flex-row items-center bg-brand-card rounded-2xl px-4 py-3.5 border border-brand-border"
+                            onPress={() => void openPaymentModal(payment)}
+                            className="flex-row items-center bg-brand-card rounded-2xl px-4 py-3.5 border border-brand-border active:opacity-80"
                           >
                             <View className="w-11 h-11 rounded-xl bg-brand-surface border border-brand-border items-center justify-center mr-3.5">
                               <Ionicons
@@ -689,13 +863,13 @@ export default function CardsScreen() {
                                 numberOfLines={1}
                                 className="font-poppins text-brand-muted text-xs mt-0.5"
                               >
-                                Pago em {formatShortPtBrDate(payment.paymentDate)}
+                                Pago em {formatShortPtBrDate(payment.paymentDate)} · Toque para editar
                               </Text>
                             </View>
                             <Text className="font-poppins-semibold text-brand-black text-sm">
                               {formatCurrency(payment.amountCents)}
                             </Text>
-                          </View>
+                          </Pressable>
                         ))}
                       </View>
                     </View>
@@ -913,6 +1087,260 @@ export default function CardsScreen() {
                 onPress={() => setSelectedItem(null)}
                 disabled={deletingAction !== null}
                 className="py-2.5 items-center"
+              >
+                <Text className="font-poppins text-brand-muted text-sm">
+                  Fechar
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </View>
+      </Modal>
+
+      {/* Modal Editar Fatura (datas e valor com estorno/ajuste em Outros) */}
+      <Modal
+        visible={editInvoiceModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!isSavingInvoice) {
+            setEditInvoiceModalOpen(false);
+          }
+        }}
+      >
+        <View className="flex-1 bg-black/50 justify-center px-6">
+          <View className="bg-white rounded-3xl p-6 w-full max-w-md self-center">
+            <Text className="font-poppins-semibold text-brand-black text-lg mb-1">
+              Editar fatura
+            </Text>
+            <Text className="font-poppins text-brand-muted text-xs mb-4">
+              {formatMonthYearPtBr(year, month)}
+            </Text>
+
+            {editInvoiceError ? (
+              <Text className="font-poppins text-brand-black text-xs mb-3">
+                {editInvoiceError}
+              </Text>
+            ) : null}
+
+            <View className="gap-3">
+              <View>
+                <Text className="font-poppins-medium text-brand-black text-xs mb-1">
+                  Valor total da fatura
+                </Text>
+                <TextInput
+                  value={formatCurrency(editInvoiceTotalCents)}
+                  onChangeText={(txt) =>
+                    setEditInvoiceTotalCents(extractDigitsToCents(txt))
+                  }
+                  keyboardType="number-pad"
+                  editable={!isSavingInvoice}
+                  className="bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins-semibold text-brand-black text-base"
+                />
+                {invoice && editInvoiceTotalCents < invoice.totalAmountCents ? (
+                  <Text className="font-poppins text-brand-muted text-xs mt-1.5">
+                    Diferença de{' '}
+                    {formatCurrency(
+                      invoice.totalAmountCents - editInvoiceTotalCents
+                    )}{' '}
+                    será lançada como estorno na categoria Outros.
+                  </Text>
+                ) : invoice && editInvoiceTotalCents > invoice.totalAmountCents ? (
+                  <Text className="font-poppins text-brand-muted text-xs mt-1.5">
+                    Diferença de{' '}
+                    {formatCurrency(
+                      editInvoiceTotalCents - invoice.totalAmountCents
+                    )}{' '}
+                    será lançada como ajuste na categoria Outros.
+                  </Text>
+                ) : null}
+              </View>
+
+              <View className="flex-row gap-3">
+                <View className="flex-1">
+                  <Text className="font-poppins-medium text-brand-black text-xs mb-1">
+                    Fechamento (dd-mm-aaaa)
+                  </Text>
+                  <TextInput
+                    value={editInvoiceClosingDate}
+                    onChangeText={(txt) =>
+                      setEditInvoiceClosingDate(maskBrDateInput(txt))
+                    }
+                    keyboardType="number-pad"
+                    editable={!isSavingInvoice}
+                    className="bg-brand-surface border border-brand-border rounded-2xl px-3.5 py-3 font-poppins text-brand-black text-sm"
+                  />
+                </View>
+
+                <View className="flex-1">
+                  <Text className="font-poppins-medium text-brand-black text-xs mb-1">
+                    Vencimento (dd-mm-aaaa)
+                  </Text>
+                  <TextInput
+                    value={editInvoiceDueDate}
+                    onChangeText={(txt) =>
+                      setEditInvoiceDueDate(maskBrDateInput(txt))
+                    }
+                    keyboardType="number-pad"
+                    editable={!isSavingInvoice}
+                    className="bg-brand-surface border border-brand-border rounded-2xl px-3.5 py-3 font-poppins text-brand-black text-sm"
+                  />
+                </View>
+              </View>
+            </View>
+
+            <View className="flex-row gap-3 mt-6">
+              <Pressable
+                onPress={() => setEditInvoiceModalOpen(false)}
+                disabled={isSavingInvoice}
+                className="flex-1 bg-brand-surface border border-brand-border rounded-full py-3 items-center"
+              >
+                <Text className="font-poppins-medium text-brand-black text-sm">
+                  Cancelar
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => void handleSaveInvoice()}
+                disabled={isSavingInvoice}
+                className="flex-1 bg-brand-black rounded-full py-3 items-center"
+              >
+                {isSavingInvoice ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text className="font-poppins-semibold text-white text-sm">
+                    Salvar
+                  </Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal Editar / Excluir Pagamento de Fatura */}
+      <Modal
+        visible={selectedPayment !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (paymentAction === null) {
+            setSelectedPayment(null);
+          }
+        }}
+      >
+        <View className="flex-1 bg-black/50 justify-center px-6">
+          {selectedPayment ? (
+            <View className="bg-white rounded-3xl p-6 w-full max-w-md self-center">
+              <Text className="font-poppins-semibold text-brand-black text-lg mb-4">
+                Editar pagamento
+              </Text>
+
+              {editPaymentError ? (
+                <Text className="font-poppins text-brand-black text-xs mb-3">
+                  {editPaymentError}
+                </Text>
+              ) : null}
+
+              <View className="gap-3">
+                <View>
+                  <Text className="font-poppins-medium text-brand-black text-xs mb-1">
+                    Valor pago
+                  </Text>
+                  <TextInput
+                    value={formatCurrency(editPaymentAmountCents)}
+                    onChangeText={(txt) =>
+                      setEditPaymentAmountCents(extractDigitsToCents(txt))
+                    }
+                    keyboardType="number-pad"
+                    editable={paymentAction === null}
+                    className="bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins-semibold text-brand-black text-base"
+                  />
+                </View>
+
+                <View>
+                  <Text className="font-poppins-medium text-brand-black text-xs mb-1">
+                    Data do pagamento (dd-mm-aaaa)
+                  </Text>
+                  <TextInput
+                    value={editPaymentDate}
+                    onChangeText={(txt) =>
+                      setEditPaymentDate(maskBrDateInput(txt))
+                    }
+                    keyboardType="number-pad"
+                    editable={paymentAction === null}
+                    className="bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins text-brand-black text-sm"
+                  />
+                </View>
+
+                {accounts.length > 0 ? (
+                  <View>
+                    <Text className="font-poppins-medium text-brand-black text-xs mb-2">
+                      Conta de origem
+                    </Text>
+                    <View className="flex-row flex-wrap gap-2">
+                      {accounts.map((acc) => {
+                        const selected = acc.id === editPaymentAccountId;
+                        return (
+                          <Pressable
+                            key={acc.id}
+                            onPress={() => setEditPaymentAccountId(acc.id)}
+                            disabled={paymentAction !== null}
+                            className={
+                              selected
+                                ? 'rounded-full px-3.5 py-2 bg-brand-black border border-brand-black'
+                                : 'rounded-full px-3.5 py-2 bg-brand-surface border border-brand-border'
+                            }
+                          >
+                            <Text
+                              className={
+                                selected
+                                  ? 'font-poppins-medium text-white text-xs'
+                                  : 'font-poppins text-brand-black text-xs'
+                              }
+                            >
+                              {acc.name}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                ) : null}
+              </View>
+
+              <Pressable
+                onPress={() => void handleSavePayment()}
+                disabled={paymentAction !== null}
+                className="bg-brand-black rounded-full py-3.5 items-center mt-5 mb-2.5 active:opacity-80"
+              >
+                {paymentAction === 'save' ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text className="font-poppins-semibold text-white text-sm">
+                    Salvar alterações
+                  </Text>
+                )}
+              </Pressable>
+
+              <Pressable
+                onPress={() => void handleDeletePayment()}
+                disabled={paymentAction !== null}
+                className="bg-brand-surface border border-brand-border rounded-full py-3.5 items-center mb-2 active:opacity-80"
+              >
+                {paymentAction === 'delete' ? (
+                  <ActivityIndicator color="#0A0A0A" />
+                ) : (
+                  <Text className="font-poppins-semibold text-brand-black text-sm">
+                    Excluir pagamento
+                  </Text>
+                )}
+              </Pressable>
+
+              <Pressable
+                onPress={() => setSelectedPayment(null)}
+                disabled={paymentAction !== null}
+                className="py-2 items-center"
               >
                 <Text className="font-poppins text-brand-muted text-sm">
                   Fechar

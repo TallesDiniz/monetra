@@ -65,29 +65,12 @@ public class InvoicePaymentService {
             throw new BusinessException("Não é possível pagar fatura usando uma conta arquivada.");
         }
 
-        List<Installment> installments = installmentRepository.findAllByInvoiceIdOrderByIdAsc(invoice.getId());
-        if (installments.isEmpty()) {
-            throw new BusinessException("Esta fatura não possui itens para pagamento.");
-        }
+        Map<Long, Long> rawCategorySubtotals = computeRawCategorySubtotals(userId, invoice);
+        long invoiceTotalCents = rawCategorySubtotals.values().stream().mapToLong(Long::longValue).sum();
+        Map<Long, Long> categorySubtotalsCents =
+                InvoiceAllocationCalculator.normalizeCategorySubtotals(rawCategorySubtotals);
 
-        Map<Long, CardPurchase> purchasesById = purchaseRepository
-                .findAllByUserIdAndCreditCardIdOrderByPurchaseDateDescIdDesc(userId, invoice.getCreditCardId())
-                .stream()
-                .collect(Collectors.toMap(CardPurchase::getId, Function.identity()));
-
-        Map<Long, Long> categorySubtotalsCents = new LinkedHashMap<>();
-        long invoiceTotalCents = 0L;
-        for (Installment installment : installments) {
-            CardPurchase purchase = purchasesById.get(installment.getCardPurchaseId());
-            if (purchase == null) {
-                continue;
-            }
-            long amount = installment.getAmountCents();
-            invoiceTotalCents = Math.addExact(invoiceTotalCents, amount);
-            categorySubtotalsCents.merge(purchase.getCategoryId(), amount, Math::addExact);
-        }
-
-        if (invoiceTotalCents <= 0L) {
+        if (invoiceTotalCents <= 0L || categorySubtotalsCents.isEmpty()) {
             throw new BusinessException("Esta fatura não possui itens para pagamento.");
         }
 
@@ -225,5 +208,125 @@ public class InvoicePaymentService {
                     );
                 })
                 .toList();
+    }
+
+    @Transactional
+    public InvoicePaymentResponse updatePayment(
+            Long userId,
+            Long invoiceId,
+            Long paymentId,
+            UpdateInvoicePaymentRequest request) {
+
+        Invoice invoice = invoiceRepository.findByIdAndUserId(invoiceId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Fatura não encontrada."));
+
+        InvoicePayment payment = paymentRepository.findByIdAndUserIdAndInvoiceId(paymentId, userId, invoice.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Pagamento de fatura não encontrado."));
+
+        Account account = accountRepository.findByIdAndUserId(request.accountId(), userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Conta não encontrada."));
+
+        if (account.getArchivedAt() != null && !account.getId().equals(payment.getAccountId())) {
+            throw new BusinessException("Não é possível pagar fatura usando uma conta arquivada.");
+        }
+
+        long invoiceTotalCents = installmentRepository.sumAmountCentsByInvoiceId(invoice.getId());
+        long otherPaymentsCents = paymentRepository.sumAmountCentsByInvoiceId(invoice.getId()) - payment.getAmountCents();
+        if (Math.addExact(otherPaymentsCents, request.amountCents()) > invoiceTotalCents) {
+            throw new BusinessException("O valor do pagamento excede o saldo restante da fatura.");
+        }
+
+        payment.setAccountId(account.getId());
+        payment.setAmountCents(request.amountCents());
+        payment.setPaymentDate(request.paymentDate());
+        paymentRepository.save(payment);
+
+        recalculateAllocationsForInvoice(userId, invoice);
+
+        return listPayments(userId, invoice.getId()).stream()
+                .filter(item -> item.id().equals(payment.getId()))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Pagamento de fatura não encontrado."));
+    }
+
+    @Transactional
+    public void deletePayment(Long userId, Long invoiceId, Long paymentId) {
+        Invoice invoice = invoiceRepository.findByIdAndUserId(invoiceId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Fatura não encontrada."));
+
+        InvoicePayment payment = paymentRepository.findByIdAndUserIdAndInvoiceId(paymentId, userId, invoice.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Pagamento de fatura não encontrado."));
+
+        allocationRepository.deleteAllByInvoicePaymentId(payment.getId());
+        paymentRepository.delete(payment);
+        paymentRepository.flush();
+
+        recalculateAllocationsForInvoice(userId, invoice);
+    }
+
+    @Transactional
+    void recalculateAllocationsForInvoice(Long userId, Invoice invoice) {
+        List<InvoicePayment> payments = paymentRepository
+                .findAllByUserIdAndInvoiceIdOrderByPaymentDateAscIdAsc(userId, invoice.getId());
+        if (payments.isEmpty()) {
+            return;
+        }
+
+        List<Long> paymentIds = payments.stream().map(InvoicePayment::getId).toList();
+        allocationRepository.deleteAllByInvoicePaymentIdIn(paymentIds);
+        allocationRepository.flush();
+
+        Map<Long, Long> rawSubtotals = computeRawCategorySubtotals(userId, invoice);
+        Map<Long, Long> categorySubtotalsCents =
+                InvoiceAllocationCalculator.normalizeCategorySubtotals(rawSubtotals);
+        if (categorySubtotalsCents.isEmpty()) {
+            return;
+        }
+
+        long cumulativePaid = 0L;
+        Map<Long, Long> cumulativeAllocations = new HashMap<>();
+        List<InvoicePaymentAllocation> newEntities = new ArrayList<>();
+
+        for (InvoicePayment payment : payments) {
+            Map<Long, Long> incremental = InvoiceAllocationCalculator.calculateIncrementalAllocation(
+                    categorySubtotalsCents,
+                    cumulativePaid,
+                    payment.getAmountCents(),
+                    cumulativeAllocations
+            );
+            for (Map.Entry<Long, Long> entry : incremental.entrySet()) {
+                newEntities.add(new InvoicePaymentAllocation(
+                        payment.getId(),
+                        entry.getKey(),
+                        entry.getValue()
+                ));
+                cumulativeAllocations.merge(entry.getKey(), entry.getValue(), Math::addExact);
+            }
+            cumulativePaid = Math.addExact(cumulativePaid, payment.getAmountCents());
+        }
+
+        allocationRepository.saveAll(newEntities);
+    }
+
+    private Map<Long, Long> computeRawCategorySubtotals(Long userId, Invoice invoice) {
+        List<Installment> installments = installmentRepository.findAllByInvoiceIdOrderByIdAsc(invoice.getId());
+        if (installments.isEmpty()) {
+            return Map.of();
+        }
+
+        Map<Long, CardPurchase> purchasesById = purchaseRepository
+                .findAllByUserIdAndCreditCardIdOrderByPurchaseDateDescIdDesc(userId, invoice.getCreditCardId())
+                .stream()
+                .collect(Collectors.toMap(CardPurchase::getId, Function.identity()));
+
+        Map<Long, Long> rawSubtotals = new LinkedHashMap<>();
+        for (Installment installment : installments) {
+            CardPurchase purchase = purchasesById.get(installment.getCardPurchaseId());
+            if (purchase == null) {
+                continue;
+            }
+            rawSubtotals.merge(purchase.getCategoryId(), installment.getAmountCents(), Math::addExact);
+        }
+        return rawSubtotals;
     }
 }

@@ -69,12 +69,24 @@ public class InvoicePayment {
         return accountId;
     }
 
+    public void setAccountId(Long accountId) {
+        this.accountId = accountId;
+    }
+
     public long getAmountCents() {
         return amountCents;
     }
 
+    public void setAmountCents(long amountCents) {
+        this.amountCents = amountCents;
+    }
+
     public LocalDate getPaymentDate() {
         return paymentDate;
+    }
+
+    public void setPaymentDate(LocalDate paymentDate) {
+        this.paymentDate = paymentDate;
     }
 
     public OffsetDateTime getCreatedAt() {
