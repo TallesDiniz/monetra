@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   RefreshControl,
   SafeAreaView,
@@ -20,6 +19,13 @@ import {
   type CategoryAnalyticsResponse,
   type TransactionType,
 } from '@financas/shared';
+import {
+  AnimatedCurrencyText,
+  AnimatedProgressBar,
+  AnimatedVerticalBar,
+  FadeInView,
+  SkeletonBlock,
+} from '../../components/AnimatedUi';
 import { analyticsApi } from '../../services/api';
 
 const BAR_MAX_HEIGHT = 128;
@@ -167,13 +173,12 @@ export default function AnalyticsScreen() {
               <Text className="font-poppins text-neutral-400 text-xs">
                 Receitas
               </Text>
-              <Text
+              <AnimatedCurrencyText
+                cents={totalIncomeCents}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 className="font-poppins-bold text-white text-xl mt-1"
-              >
-                {formatCurrency(totalIncomeCents)}
-              </Text>
+              />
             </View>
 
             <View className="w-px h-10 bg-neutral-700" />
@@ -182,15 +187,12 @@ export default function AnalyticsScreen() {
               <Text className="font-poppins text-neutral-400 text-xs">
                 Despesas
               </Text>
-              <Text
+              <AnimatedCurrencyText
+                cents={totalExpenseCents > 0 ? -totalExpenseCents : 0}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 className="font-poppins-bold text-white text-xl mt-1"
-              >
-                {totalExpenseCents > 0
-                  ? formatCurrency(-totalExpenseCents)
-                  : formatCurrency(0)}
-              </Text>
+              />
             </View>
           </View>
 
@@ -198,9 +200,10 @@ export default function AnalyticsScreen() {
             <Text className="font-poppins text-neutral-400 text-xs">
               Balanço do período
             </Text>
-            <Text className="font-poppins-semibold text-white text-sm">
-              {formatCurrency(netBalanceCents)}
-            </Text>
+            <AnimatedCurrencyText
+              cents={netBalanceCents}
+              className="font-poppins-semibold text-white text-sm"
+            />
           </View>
         </View>
 
@@ -291,11 +294,12 @@ export default function AnalyticsScreen() {
             ) : null}
 
             {isLoading && !balance ? (
-              <View className="py-12 items-center">
-                <ActivityIndicator size="large" color="#0A0A0A" />
+              <View className="gap-5">
+                <SkeletonBlock className="h-56 rounded-2xl" />
+                <SkeletonBlock className="h-52 rounded-2xl" />
               </View>
             ) : (
-              <>
+              <FadeInView>
                 {/* Monochrome Balance Bar Chart */}
                 <View className="bg-brand-card rounded-2xl p-5 border border-brand-border mb-6">
                   <View className="flex-row items-center justify-between mb-4">
@@ -359,16 +363,16 @@ export default function AnalyticsScreen() {
                                     : 'flex-row items-end gap-1.5'
                                 }
                               >
-                                <View
-                                  style={{ height: incomeHeight }}
+                                <AnimatedVerticalBar
+                                  height={incomeHeight}
                                   className={
                                     isYearly
                                       ? 'w-2 rounded-t-sm bg-brand-black'
                                       : 'w-3.5 rounded-t-md bg-brand-black'
                                   }
                                 />
-                                <View
-                                  style={{ height: expenseHeight }}
+                                <AnimatedVerticalBar
+                                  height={expenseHeight}
                                   className={
                                     isYearly
                                       ? 'w-2 rounded-t-sm bg-neutral-400'
@@ -418,11 +422,14 @@ export default function AnalyticsScreen() {
                     <Text className="font-poppins-semibold text-brand-black text-sm">
                       Por categoria
                     </Text>
-                    <Text className="font-poppins-semibold text-brand-black text-xs">
-                      {categoryType === 'EXPENSE' && totalCategoryCents > 0
-                        ? formatCurrency(-totalCategoryCents)
-                        : formatCurrency(totalCategoryCents)}
-                    </Text>
+                    <AnimatedCurrencyText
+                      cents={
+                        categoryType === 'EXPENSE' && totalCategoryCents > 0
+                          ? -totalCategoryCents
+                          : totalCategoryCents
+                      }
+                      className="font-poppins-semibold text-brand-black text-xs"
+                    />
                   </View>
 
                   <View className="flex-row bg-brand-surface border border-brand-border rounded-full p-1 mb-5">
@@ -502,15 +509,12 @@ export default function AnalyticsScreen() {
                                   : formatCurrency(cat.amountCents)}
                               </Text>
                             </View>
-                            <View className="h-2.5 w-full rounded-full bg-brand-surface overflow-hidden">
-                              <View
-                                style={{
-                                  width: `${barWidthPercent}%`,
-                                  backgroundColor: shade,
-                                }}
-                                className="h-full rounded-full"
-                              />
-                            </View>
+                            <AnimatedProgressBar
+                              percent={barWidthPercent}
+                              trackClassName="h-2.5 w-full rounded-full bg-brand-surface overflow-hidden"
+                              fillClassName="h-full rounded-full"
+                              fillColor={shade}
+                            />
                           </View>
                         );
                       })}
@@ -524,7 +528,7 @@ export default function AnalyticsScreen() {
                     </Text>
                   ) : null}
                 </View>
-              </>
+              </FadeInView>
             )}
           </ScrollView>
         </View>
