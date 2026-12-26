@@ -8,14 +8,15 @@ import {
   type ReactNode,
 } from 'react';
 import { Platform } from 'react-native';
-import type {
-  ChangePasswordRequest,
-  LoginRequest,
-  RegisterRequest,
-  UpdateProfileRequest,
-  UserResponse,
+import {
+  ApiError,
+  type ChangePasswordRequest,
+  type LoginRequest,
+  type RegisterRequest,
+  type UpdateProfileRequest,
+  type UserResponse,
 } from '@financas/shared';
-import { authApi } from '../services/api';
+import { authApi, warmUpApi } from '../services/api';
 import {
   clearSession,
   loadStoredUser,
@@ -44,8 +45,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
 
     async function hydrate() {
+      warmUpApi();
       const storedUser = await loadStoredUser();
       if (Platform.OS === 'web') {
+        if (storedUser) {
+          if (active) {
+            setUser(storedUser);
+            setIsHydrating(false);
+          }
+          try {
+            const freshUser = await authApi.getProfile();
+            if (active) {
+              await updateStoredUser(freshUser);
+              setUser(freshUser);
+            }
+          } catch (err) {
+            if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+              await clearSession();
+              if (active) {
+                setUser(null);
+              }
+            }
+          }
+          return;
+        }
+
         try {
           const freshUser = await authApi.getProfile();
           if (active) {

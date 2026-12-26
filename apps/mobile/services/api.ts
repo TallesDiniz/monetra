@@ -37,3 +37,9 @@ export const categoriesApi = createCategoriesApi(apiClient);
 export const transactionsApi = createTransactionsApi(apiClient);
 export const creditCardsApi = createCreditCardsApi(apiClient);
 export const analyticsApi = createAnalyticsApi(apiClient);
+
+export function warmUpApi(): void {
+  void apiClient.get('/api/v1/health').catch(() => {
+    // Fire-and-forget warm-up ping; ignore transient startup errors
+  });
+}
