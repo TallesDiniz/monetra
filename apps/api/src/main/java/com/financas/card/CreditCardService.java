@@ -13,14 +13,20 @@ public class CreditCardService {
 
     private final CreditCardRepository cardRepository;
     private final CreditCardUsagePort usagePort;
+    private final InstallmentRepository installmentRepository;
+    private final InvoicePaymentLookupPort paymentLookupPort;
     private final Clock clock;
 
     public CreditCardService(
             CreditCardRepository cardRepository,
             CreditCardUsagePort usagePort,
+            InstallmentRepository installmentRepository,
+            InvoicePaymentLookupPort paymentLookupPort,
             Clock clock) {
         this.cardRepository = cardRepository;
         this.usagePort = usagePort;
+        this.installmentRepository = installmentRepository;
+        this.paymentLookupPort = paymentLookupPort;
         this.clock = clock;
     }
 
@@ -29,12 +35,12 @@ public class CreditCardService {
         List<CreditCard> cards = includeArchived
                 ? cardRepository.findAllByUserIdOrderByCreatedAtAsc(userId)
                 : cardRepository.findAllByUserIdAndArchivedAtIsNullOrderByCreatedAtAsc(userId);
-        return cards.stream().map(CreditCardResponse::from).toList();
+        return cards.stream().map(card -> toResponse(userId, card)).toList();
     }
 
     @Transactional(readOnly = true)
     public CreditCardResponse findById(Long userId, Long cardId) {
-        return CreditCardResponse.from(getOwnedCard(userId, cardId));
+        return toResponse(userId, getOwnedCard(userId, cardId));
     }
 
     @Transactional
@@ -47,7 +53,7 @@ public class CreditCardService {
                 request.dueDay(),
                 OffsetDateTime.now(clock)
         );
-        return CreditCardResponse.from(cardRepository.save(card));
+        return CreditCardResponse.from(cardRepository.save(card), 0L);
     }
 
     @Transactional
@@ -57,7 +63,7 @@ public class CreditCardService {
         card.setLimitCents(request.limitCents());
         card.setClosingDay(request.closingDay());
         card.setDueDay(request.dueDay());
-        return CreditCardResponse.from(cardRepository.save(card));
+        return toResponse(userId, cardRepository.save(card));
     }
 
     @Transactional
@@ -67,7 +73,7 @@ public class CreditCardService {
             throw new BusinessException("Este cartão já está arquivado.");
         }
         card.setArchivedAt(OffsetDateTime.now(clock));
-        return CreditCardResponse.from(cardRepository.save(card));
+        return toResponse(userId, cardRepository.save(card));
     }
 
     @Transactional
@@ -79,6 +85,13 @@ public class CreditCardService {
             );
         }
         cardRepository.delete(card);
+    }
+
+    private CreditCardResponse toResponse(Long userId, CreditCard card) {
+        long totalBilledCents = installmentRepository.sumTotalAmountCentsByUserIdAndCreditCardId(userId, card.getId());
+        long totalPaidCents = paymentLookupPort.getTotalPaidCentsForCard(userId, card.getId());
+        long usedLimitCents = Math.max(0L, totalBilledCents - totalPaidCents);
+        return CreditCardResponse.from(card, usedLimitCents);
     }
 
     private CreditCard getOwnedCard(Long userId, Long cardId) {

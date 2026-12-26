@@ -6,11 +6,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.financas.account.AccountRepository;
+import com.financas.account.AccountResponse;
 import com.financas.category.CategoryRepository;
+import com.financas.category.CategoryResponse;
 import com.financas.transaction.TransactionRepository;
 import com.financas.user.AuthResponse;
 import com.financas.user.RegisterRequest;
 import com.financas.user.UserRepository;
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +40,21 @@ class CreditCardIntegrationTest {
     private ObjectMapper objectMapper;
 
     @Autowired
+    private InvoicePaymentAllocationRepository allocationRepository;
+
+    @Autowired
+    private InvoicePaymentRepository paymentRepository;
+
+    @Autowired
+    private InstallmentRepository installmentRepository;
+
+    @Autowired
+    private InvoiceRepository invoiceRepository;
+
+    @Autowired
+    private CardPurchaseRepository purchaseRepository;
+
+    @Autowired
     private CreditCardRepository cardRepository;
 
     @Autowired
@@ -52,6 +72,11 @@ class CreditCardIntegrationTest {
     @BeforeEach
     @AfterEach
     void resetTables() {
+        allocationRepository.deleteAll();
+        paymentRepository.deleteAll();
+        installmentRepository.deleteAll();
+        invoiceRepository.deleteAll();
+        purchaseRepository.deleteAll();
         transactionRepository.deleteAll();
         cardRepository.deleteAll();
         categoryRepository.deleteAll();
@@ -73,6 +98,8 @@ class CreditCardIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.name").value("Nubank"))
                 .andExpect(jsonPath("$.limitCents").value(500000))
+                .andExpect(jsonPath("$.usedLimitCents").value(0))
+                .andExpect(jsonPath("$.remainingLimitCents").value(500000))
                 .andExpect(jsonPath("$.closingDay").value(10))
                 .andExpect(jsonPath("$.dueDay").value(17))
                 .andExpect(jsonPath("$.archived").value(false))
@@ -181,6 +208,91 @@ class CreditCardIntegrationTest {
         mockMvc.perform(delete("/api/v1/credit-cards/{id}", cardA.id())
                         .header(HttpHeaders.AUTHORIZATION, bearer(userB)))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void reflectsUsedAndRemainingLimitAfterPurchasesAndInvoicePayments() throws Exception {
+        AuthResponse user = registerCardUser("Talles", "card-limit@example.com");
+        AccountResponse wallet = fetchAccounts(user).get(0);
+        CategoryResponse expenseCat = fetchExpenseCategories(user).get(0);
+
+        MvcResult cardRes = mockMvc.perform(post("/api/v1/credit-cards")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(user))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new CreateCreditCardRequest("Nubank", 100000L, 10, 17)
+                        )))
+                .andExpect(status().isCreated())
+                .andReturn();
+        CreditCardResponse card = objectMapper.readValue(
+                cardRes.getResponse().getContentAsString(),
+                CreditCardResponse.class
+        );
+
+        // Purchase of R$ 400,00 in 2x -> used=40000, remaining=60000
+        MvcResult purchaseRes = mockMvc.perform(post("/api/v1/credit-cards/{cardId}/purchases", card.id())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(user))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new CreateCardPurchaseRequest(
+                                expenseCat.id(),
+                                "Compras",
+                                40000L,
+                                2,
+                                LocalDate.of(2027, 3, 5)
+                        ))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        CardPurchaseResponse purchase = objectMapper.readValue(
+                purchaseRes.getResponse().getContentAsString(),
+                CardPurchaseResponse.class
+        );
+
+        mockMvc.perform(get("/api/v1/credit-cards")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(user)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].usedLimitCents").value(40000))
+                .andExpect(jsonPath("$[0].remainingLimitCents").value(60000));
+
+        // Pay first invoice (R$ 200,00) -> used=20000, remaining=80000
+        Long firstInvoiceId = purchase.installments().get(0).invoiceId();
+        mockMvc.perform(post("/api/v1/invoices/{invoiceId}/payments", firstInvoiceId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(user))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new CreateInvoicePaymentRequest(
+                                wallet.id(),
+                                20000L,
+                                LocalDate.of(2027, 3, 17)
+                        ))))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/v1/credit-cards/{id}", card.id())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(user)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.usedLimitCents").value(20000))
+                .andExpect(jsonPath("$.remainingLimitCents").value(80000));
+    }
+
+    private List<AccountResponse> fetchAccounts(AuthResponse user) throws Exception {
+        MvcResult res = mockMvc.perform(get("/api/v1/accounts")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(user)))
+                .andExpect(status().isOk())
+                .andReturn();
+        return Arrays.asList(objectMapper.readValue(
+                res.getResponse().getContentAsString(),
+                AccountResponse[].class
+        ));
+    }
+
+    private List<CategoryResponse> fetchExpenseCategories(AuthResponse user) throws Exception {
+        MvcResult res = mockMvc.perform(get("/api/v1/categories")
+                        .param("type", "EXPENSE")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(user)))
+                .andExpect(status().isOk())
+                .andReturn();
+        return Arrays.asList(objectMapper.readValue(
+                res.getResponse().getContentAsString(),
+                CategoryResponse[].class
+        ));
     }
 
     private AuthResponse registerCardUser(String name, String email) throws Exception {

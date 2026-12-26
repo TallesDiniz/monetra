@@ -1,5 +1,6 @@
 package com.financas.card;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -27,13 +28,25 @@ class CreditCardServiceTest {
     @Mock
     private CreditCardUsagePort usagePort;
 
+    @Mock
+    private InstallmentRepository installmentRepository;
+
+    @Mock
+    private InvoicePaymentLookupPort paymentLookupPort;
+
     private CreditCardService cardService;
     private Clock fixedClock;
 
     @BeforeEach
     void setUp() {
         fixedClock = Clock.fixed(Instant.parse("2027-03-10T15:00:00Z"), TimeZoneConfig.APP_ZONE_ID);
-        cardService = new CreditCardService(cardRepository, usagePort, fixedClock);
+        cardService = new CreditCardService(
+                cardRepository,
+                usagePort,
+                installmentRepository,
+                paymentLookupPort,
+                fixedClock
+        );
     }
 
     @Test
@@ -69,6 +82,20 @@ class CreditCardServiceTest {
         assertThatThrownBy(() -> cardService.archive(1L, 30L))
                 .isInstanceOf(BusinessException.class)
                 .hasMessage("Este cartão já está arquivado.");
+    }
+
+    @Test
+    void calculatesUsedAndRemainingLimitIncludingExceededLimit() throws Exception {
+        CreditCard card = createCardWithId(30L, 1L, "Nubank", 50000L, 10, 17);
+        when(cardRepository.findByIdAndUserId(30L, 1L)).thenReturn(Optional.of(card));
+        when(installmentRepository.sumTotalAmountCentsByUserIdAndCreditCardId(1L, 30L)).thenReturn(70000L);
+        when(paymentLookupPort.getTotalPaidCentsForCard(1L, 30L)).thenReturn(15000L);
+
+        CreditCardResponse response = cardService.findById(1L, 30L);
+
+        assertThat(response.limitCents()).isEqualTo(50000L);
+        assertThat(response.usedLimitCents()).isEqualTo(55000L);
+        assertThat(response.remainingLimitCents()).isEqualTo(-5000L);
     }
 
     private CreditCard createCardWithId(
