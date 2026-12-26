@@ -32,6 +32,12 @@ import {
   type InvoiceItemResponse,
   type InvoicePaymentResponse,
 } from '@financas/shared';
+import {
+  AnimatedCurrencyText,
+  AnimatedProgressBar,
+  FadeInView,
+  SkeletonBlock,
+} from '../../components/AnimatedUi';
 import { accountsApi, creditCardsApi } from '../../services/api';
 
 export default function CardsScreen() {
@@ -563,9 +569,10 @@ export default function CardsScreen() {
                     <Text className="font-poppins text-neutral-400 text-[11px]">
                       Limite disponível
                     </Text>
-                    <Text className="font-poppins-bold text-white text-lg mt-0.5">
-                      {formatCurrency(selectedCard.remainingLimitCents)}
-                    </Text>
+                    <AnimatedCurrencyText
+                      cents={selectedCard.remainingLimitCents}
+                      className="font-poppins-bold text-white text-lg mt-0.5"
+                    />
                   </View>
 
                   <View className="items-end">
@@ -583,10 +590,11 @@ export default function CardsScreen() {
                   </View>
                 </View>
 
-                <View className="h-2 rounded-full bg-neutral-800 overflow-hidden mt-2.5">
-                  <View
-                    style={{ width: `${usedLimitPercent}%` }}
-                    className="h-full rounded-full bg-white"
+                <View className="mt-2.5">
+                  <AnimatedProgressBar
+                    percent={usedLimitPercent}
+                    trackClassName="h-2 rounded-full bg-neutral-800 overflow-hidden"
+                    fillClassName="h-full rounded-full bg-white"
                   />
                 </View>
               </View>
@@ -684,11 +692,13 @@ export default function CardsScreen() {
               </View>
 
               {isLoadingInvoice || !invoice ? (
-                <View className="py-10 items-center">
-                  <ActivityIndicator color="#0A0A0A" />
+                <View className="gap-4">
+                  <SkeletonBlock className="h-44 rounded-2xl" />
+                  <SkeletonBlock className="h-16 rounded-2xl" />
+                  <SkeletonBlock className="h-16 rounded-2xl" />
                 </View>
               ) : (
-                <>
+                <FadeInView>
                   <View className="bg-brand-card rounded-2xl p-5 border border-brand-border mb-5">
                     <View className="flex-row items-center justify-between">
                       <Text className="font-poppins text-brand-muted text-xs">
@@ -713,9 +723,10 @@ export default function CardsScreen() {
                       </View>
                     </View>
 
-                    <Text className="font-poppins-bold text-brand-black text-3xl mt-1">
-                      {formatCurrency(invoice.totalAmountCents)}
-                    </Text>
+                    <AnimatedCurrencyText
+                      cents={invoice.totalAmountCents}
+                      className="font-poppins-bold text-brand-black text-3xl mt-1"
+                    />
 
                     <Text className="font-poppins text-brand-muted text-xs mt-1">
                       Fecha em {formatShortPtBrDate(invoice.closingDate)} · Vence
@@ -874,7 +885,7 @@ export default function CardsScreen() {
                       </View>
                     </View>
                   ) : null}
-                </>
+                </FadeInView>
               )}
             </ScrollView>
           )}

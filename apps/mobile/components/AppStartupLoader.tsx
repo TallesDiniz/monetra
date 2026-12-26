@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Easing, Platform, Text, View } from 'react-native';
 
 export function AppStartupLoader() {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const pulseOpacity = useRef(new Animated.Value(0.65)).current;
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -10,6 +11,27 @@ export function AppStartupLoader() {
     }, 1000);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseOpacity, {
+          toValue: 1,
+          duration: 900,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+        Animated.timing(pulseOpacity, {
+          toValue: 0.65,
+          duration: 900,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulseOpacity]);
 
   let statusText = 'Carregando...';
   let helperText: string | null = null;
@@ -24,9 +46,11 @@ export function AppStartupLoader() {
 
   return (
     <View className="flex-1 items-center justify-center bg-brand-black px-8">
-      <Text className="font-poppins-bold text-white text-2xl tracking-tight mb-6">
-        Finanças Pessoais
-      </Text>
+      <Animated.View style={{ opacity: pulseOpacity }} className="items-center mb-6">
+        <Text className="font-poppins-bold text-white text-2xl tracking-tight">
+          Finanças Pessoais
+        </Text>
+      </Animated.View>
       <ActivityIndicator size="large" color="#FFFFFF" />
       <Text className="font-poppins-medium text-neutral-300 text-sm mt-5 text-center">
         {statusText}

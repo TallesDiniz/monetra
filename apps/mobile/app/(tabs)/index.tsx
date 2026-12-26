@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   RefreshControl,
   SafeAreaView,
@@ -20,6 +19,12 @@ import {
   type AnalyticsPeriod,
   type HomeSummaryResponse,
 } from '@financas/shared';
+import {
+  AnimatedCurrencyText,
+  AnimatedProgressBar,
+  FadeInView,
+  SkeletonBlock,
+} from '../../components/AnimatedUi';
 import { useAuth } from '../../contexts/AuthContext';
 import { analyticsApi } from '../../services/api';
 
@@ -149,13 +154,12 @@ export default function HomeScreen() {
               <Text className="font-poppins text-neutral-400 text-xs">
                 Saldo total
               </Text>
-              <Text
+              <AnimatedCurrencyText
+                cents={totalBalanceCents}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 className="font-poppins-bold text-white text-2xl mt-1"
-              >
-                {formatCurrency(totalBalanceCents)}
-              </Text>
+              />
             </View>
 
             <View className="w-px h-11 bg-neutral-700" />
@@ -164,29 +168,27 @@ export default function HomeScreen() {
               <Text className="font-poppins text-neutral-400 text-xs">
                 Despesas
               </Text>
-              <Text
+              <AnimatedCurrencyText
+                cents={periodExpenseCents > 0 ? -periodExpenseCents : 0}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 className="font-poppins-bold text-white text-2xl mt-1"
-              >
-                {periodExpenseCents > 0
-                  ? formatCurrency(-periodExpenseCents)
-                  : formatCurrency(0)}
-              </Text>
+              />
             </View>
           </View>
 
           <View className="mt-5">
-            <View className="h-3 w-full rounded-full bg-neutral-800 overflow-hidden">
-              <View
-                style={{ width: `${Math.min(100, Math.max(0, expenseRatioPercent))}%` }}
-                className="h-full rounded-full bg-white"
-              />
-            </View>
+            <AnimatedProgressBar
+              percent={expenseRatioPercent}
+              trackClassName="h-3 w-full rounded-full bg-neutral-800 overflow-hidden"
+              fillClassName="h-full rounded-full bg-white"
+            />
             <View className="flex-row items-center justify-between mt-2">
-              <Text className="font-poppins text-neutral-400 text-[11px]">
-                Receitas: {formatCurrency(periodIncomeCents)}
-              </Text>
+              <AnimatedCurrencyText
+                cents={periodIncomeCents}
+                prefix="Receitas: "
+                className="font-poppins text-neutral-400 text-[11px]"
+              />
               <Text className="font-poppins-medium text-neutral-300 text-[11px]">
                 {expenseRatioPercent}% comprometido
               </Text>
@@ -281,11 +283,13 @@ export default function HomeScreen() {
             ) : null}
 
             {isLoading && !summary ? (
-              <View className="py-12 items-center">
-                <ActivityIndicator size="large" color="#0A0A0A" />
+              <View className="gap-4">
+                <SkeletonBlock className="h-28 rounded-2xl" />
+                <SkeletonBlock className="h-20 rounded-2xl" />
+                <SkeletonBlock className="h-20 rounded-2xl" />
               </View>
             ) : (
-              <>
+              <FadeInView>
                 {/* Open invoices card (separated from balance and charts - RF16) */}
                 <View className="bg-brand-card rounded-2xl p-5 border border-brand-border mb-6">
                   <View className="flex-row items-center justify-between">
@@ -297,9 +301,10 @@ export default function HomeScreen() {
                         Separado do saldo até o pagamento
                       </Text>
                     </View>
-                    <Text className="font-poppins-bold text-brand-black text-base">
-                      {formatCurrency(totalOpenInvoicesCents)}
-                    </Text>
+                    <AnimatedCurrencyText
+                      cents={totalOpenInvoicesCents}
+                      className="font-poppins-bold text-brand-black text-base"
+                    />
                   </View>
 
                   {openInvoices.length === 0 ? (
@@ -430,7 +435,7 @@ export default function HomeScreen() {
                     })}
                   </View>
                 )}
-              </>
+              </FadeInView>
             )}
           </ScrollView>
         </View>
