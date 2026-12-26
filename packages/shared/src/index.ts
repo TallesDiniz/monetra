@@ -97,6 +97,8 @@ export type {
   OpenInvoiceSummaryResponse,
   UpdateCardPurchaseRequest,
   UpdateCreditCardRequest,
+  UpdateInvoicePaymentRequest,
+  UpdateInvoiceRequest,
 } from './types/card';
 export type {
   AnalyticsPeriod,

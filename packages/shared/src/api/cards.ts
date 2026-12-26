@@ -10,6 +10,8 @@ import type {
   OpenInvoiceSummaryResponse,
   UpdateCardPurchaseRequest,
   UpdateCreditCardRequest,
+  UpdateInvoicePaymentRequest,
+  UpdateInvoiceRequest,
 } from '../types/card';
 
 export function createCreditCardsApi(client: ApiClient) {
@@ -53,6 +55,15 @@ export function createCreditCardsApi(client: ApiClient) {
       client.get<InvoiceDetailResponse>(
         `/api/v1/credit-cards/${cardId}/invoices/${yearMonth}`
       ),
+    updateInvoice: (
+      cardId: number,
+      yearMonth: string,
+      payload: UpdateInvoiceRequest
+    ) =>
+      client.put<InvoiceDetailResponse>(
+        `/api/v1/credit-cards/${cardId}/invoices/${yearMonth}`,
+        payload
+      ),
     listOpenInvoices: () =>
       client.get<OpenInvoiceSummaryResponse[]>('/api/v1/invoices/open'),
     payInvoice: (invoiceId: number, payload: CreateInvoicePaymentRequest) =>
@@ -60,6 +71,17 @@ export function createCreditCardsApi(client: ApiClient) {
         `/api/v1/invoices/${invoiceId}/payments`,
         payload
       ),
+    updateInvoicePayment: (
+      invoiceId: number,
+      paymentId: number,
+      payload: UpdateInvoicePaymentRequest
+    ) =>
+      client.put<InvoicePaymentResponse>(
+        `/api/v1/invoices/${invoiceId}/payments/${paymentId}`,
+        payload
+      ),
+    deleteInvoicePayment: (invoiceId: number, paymentId: number) =>
+      client.delete<void>(`/api/v1/invoices/${invoiceId}/payments/${paymentId}`),
     listInvoicePayments: (invoiceId: number) =>
       client.get<InvoicePaymentResponse[]>(
         `/api/v1/invoices/${invoiceId}/payments`
