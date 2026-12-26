@@ -15,14 +15,12 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import {
   ApiError,
-  brDateToIso,
   extractDigitsToCents,
   formatCurrency,
   formatInvoiceStatusPtBr,
   formatMonthYearPtBr,
   formatShortPtBrDate,
-  isoToBrDate,
-  maskBrDateInput,
+  isValidIsoDate,
   toYearMonth,
   validateCreditCardForm,
   type AccountResponse,
@@ -38,6 +36,7 @@ import {
   FadeInView,
   SkeletonBlock,
 } from '../../components/AnimatedUi';
+import { DateField } from '../../components/DateField';
 import { accountsApi, creditCardsApi } from '../../services/api';
 
 export default function CardsScreen() {
@@ -335,8 +334,8 @@ export default function CardsScreen() {
       return;
     }
     setEditInvoiceTotalCents(invoice.totalAmountCents);
-    setEditInvoiceClosingDate(isoToBrDate(invoice.closingDate));
-    setEditInvoiceDueDate(isoToBrDate(invoice.dueDate));
+    setEditInvoiceClosingDate(invoice.closingDate);
+    setEditInvoiceDueDate(invoice.dueDate);
     setEditInvoiceError(null);
     setEditInvoiceModalOpen(true);
   }
@@ -346,15 +345,13 @@ export default function CardsScreen() {
       return;
     }
     setEditInvoiceError(null);
-    const closingIso = brDateToIso(editInvoiceClosingDate);
-    const dueIso = brDateToIso(editInvoiceDueDate);
 
-    if (!closingIso) {
-      setEditInvoiceError('Informe uma data de fechamento válida (dd-mm-aaaa).');
+    if (!isValidIsoDate(editInvoiceClosingDate)) {
+      setEditInvoiceError('Informe uma data de fechamento válida.');
       return;
     }
-    if (!dueIso) {
-      setEditInvoiceError('Informe uma data de vencimento válida (dd-mm-aaaa).');
+    if (!isValidIsoDate(editInvoiceDueDate)) {
+      setEditInvoiceError('Informe uma data de vencimento válida.');
       return;
     }
     if (editInvoiceTotalCents < invoice.paidAmountCents) {
@@ -367,8 +364,8 @@ export default function CardsScreen() {
     setIsSavingInvoice(true);
     try {
       await creditCardsApi.updateInvoice(selectedCardId, invoice.yearMonth, {
-        closingDate: closingIso,
-        dueDate: dueIso,
+        closingDate: editInvoiceClosingDate,
+        dueDate: editInvoiceDueDate,
         totalAmountCents: editInvoiceTotalCents,
       });
       setEditInvoiceModalOpen(false);
@@ -388,7 +385,7 @@ export default function CardsScreen() {
     setSelectedPayment(payment);
     setEditPaymentAccountId(payment.accountId);
     setEditPaymentAmountCents(payment.amountCents);
-    setEditPaymentDate(isoToBrDate(payment.paymentDate));
+    setEditPaymentDate(payment.paymentDate);
     setEditPaymentError(null);
     if (accounts.length === 0) {
       try {
@@ -405,9 +402,8 @@ export default function CardsScreen() {
       return;
     }
     setEditPaymentError(null);
-    const isoDate = brDateToIso(editPaymentDate);
-    if (!isoDate) {
-      setEditPaymentError('Informe uma data de pagamento válida (dd-mm-aaaa).');
+    if (!isValidIsoDate(editPaymentDate)) {
+      setEditPaymentError('Informe uma data de pagamento válida.');
       return;
     }
     if (editPaymentAmountCents <= 0) {
@@ -423,7 +419,7 @@ export default function CardsScreen() {
         {
           accountId: editPaymentAccountId,
           amountCents: editPaymentAmountCents,
-          paymentDate: isoDate,
+          paymentDate: editPaymentDate,
         }
       );
       setSelectedPayment(null);
@@ -593,8 +589,9 @@ export default function CardsScreen() {
                 <View className="mt-2.5">
                   <AnimatedProgressBar
                     percent={usedLimitPercent}
-                    trackClassName="h-2 rounded-full bg-neutral-800 overflow-hidden"
-                    fillClassName="h-full rounded-full bg-white"
+                    trackHeight={8}
+                    trackColor="#262626"
+                    fillColor="#FFFFFF"
                   />
                 </View>
               </View>
@@ -693,9 +690,9 @@ export default function CardsScreen() {
 
               {isLoadingInvoice || !invoice ? (
                 <View className="gap-4">
-                  <SkeletonBlock className="h-44 rounded-2xl" />
-                  <SkeletonBlock className="h-16 rounded-2xl" />
-                  <SkeletonBlock className="h-16 rounded-2xl" />
+                  <SkeletonBlock height={176} />
+                  <SkeletonBlock height={64} />
+                  <SkeletonBlock height={64} />
                 </View>
               ) : (
                 <FadeInView>
@@ -1170,31 +1167,23 @@ export default function CardsScreen() {
               <View className="flex-row gap-3">
                 <View className="flex-1">
                   <Text className="font-poppins-medium text-brand-black text-xs mb-1">
-                    Fechamento (dd-mm-aaaa)
+                    Fechamento
                   </Text>
-                  <TextInput
+                  <DateField
                     value={editInvoiceClosingDate}
-                    onChangeText={(txt) =>
-                      setEditInvoiceClosingDate(maskBrDateInput(txt))
-                    }
-                    keyboardType="number-pad"
-                    editable={!isSavingInvoice}
-                    className="bg-brand-surface border border-brand-border rounded-2xl px-3.5 py-3 font-poppins text-brand-black text-sm"
+                    onChange={setEditInvoiceClosingDate}
+                    disabled={isSavingInvoice}
                   />
                 </View>
 
                 <View className="flex-1">
                   <Text className="font-poppins-medium text-brand-black text-xs mb-1">
-                    Vencimento (dd-mm-aaaa)
+                    Vencimento
                   </Text>
-                  <TextInput
+                  <DateField
                     value={editInvoiceDueDate}
-                    onChangeText={(txt) =>
-                      setEditInvoiceDueDate(maskBrDateInput(txt))
-                    }
-                    keyboardType="number-pad"
-                    editable={!isSavingInvoice}
-                    className="bg-brand-surface border border-brand-border rounded-2xl px-3.5 py-3 font-poppins text-brand-black text-sm"
+                    onChange={setEditInvoiceDueDate}
+                    disabled={isSavingInvoice}
                   />
                 </View>
               </View>
@@ -1271,16 +1260,12 @@ export default function CardsScreen() {
 
                 <View>
                   <Text className="font-poppins-medium text-brand-black text-xs mb-1">
-                    Data do pagamento (dd-mm-aaaa)
+                    Data do pagamento
                   </Text>
-                  <TextInput
+                  <DateField
                     value={editPaymentDate}
-                    onChangeText={(txt) =>
-                      setEditPaymentDate(maskBrDateInput(txt))
-                    }
-                    keyboardType="number-pad"
-                    editable={paymentAction === null}
-                    className="bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins text-brand-black text-sm"
+                    onChange={setEditPaymentDate}
+                    disabled={paymentAction !== null}
                   />
                 </View>
 

@@ -16,12 +16,9 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import {
   ApiError,
-  brDateToIso,
   extractDigitsToCents,
   formatCurrency,
   getTodayIsoDate,
-  isoToBrDate,
-  maskBrDateInput,
   validateTransactionForm,
   type AccountResponse,
   type CreditCardResponse,
@@ -29,6 +26,7 @@ import {
   type TransactionType,
 } from '@financas/shared';
 import { CategorySelectorCard } from '../../components/CategorySelectorCard';
+import { DateField } from '../../components/DateField';
 import {
   accountsApi,
   creditCardsApi,
@@ -65,7 +63,7 @@ export default function NewTransactionModalScreen() {
   );
   const [amountCents, setAmountCents] = useState<number>(0);
   const [description, setDescription] = useState('');
-  const [date, setDate] = useState(isoToBrDate(getTodayIsoDate()));
+  const [date, setDate] = useState(getTodayIsoDate());
 
   const [accounts, setAccounts] = useState<AccountResponse[]>([]);
   const [accountId, setAccountId] = useState<number | null>(null);
@@ -109,7 +107,7 @@ export default function NewTransactionModalScreen() {
           setPaymentMethod('ACCOUNT');
           setAmountCents(existing.amountCents);
           setDescription(existing.description);
-          setDate(isoToBrDate(existing.date));
+          setDate(existing.date);
           setAccountId(existing.accountId);
           setCategoryId(existing.categoryId);
         } else if (
@@ -128,7 +126,7 @@ export default function NewTransactionModalScreen() {
           setPaymentMethod('CARD');
           setAmountCents(existingPurchase.totalAmountCents);
           setDescription(existingPurchase.description);
-          setDate(isoToBrDate(existingPurchase.purchaseDate));
+          setDate(existingPurchase.purchaseDate);
           setCreditCardId(existingPurchase.creditCardId);
           setInstallmentsText(String(existingPurchase.installmentCount));
           setCategoryId(existingPurchase.categoryId);
@@ -209,17 +207,17 @@ export default function NewTransactionModalScreen() {
     const isCardMode =
       isEditingCardPurchase ||
       (!isEditingTransaction && type === 'EXPENSE' && paymentMethod === 'CARD');
-    const isoDate = brDateToIso(date);
+    const isoDate = date;
 
     const errors = validateTransactionForm({
       amountCents,
       description,
-      date: isoDate ?? '',
+      date: isoDate,
       accountId: isCardMode ? 1 : accountId,
       categoryId,
     });
     if (errors.date) {
-      errors.date = 'Informe uma data válida no formato dd-mm-aaaa.';
+      errors.date = 'Informe uma data válida.';
     }
     setFieldErrors(errors);
 
@@ -470,21 +468,17 @@ export default function NewTransactionModalScreen() {
 
                   <View>
                     <Text className="font-poppins-medium text-brand-black text-sm mb-2">
-                      {showCardMode ? 'Data da compra (dd-mm-aaaa)' : 'Data (dd-mm-aaaa)'}
+                      {showCardMode ? 'Data da compra' : 'Data'}
                     </Text>
-                    <TextInput
+                    <DateField
                       value={date}
-                      onChangeText={(txt) => {
-                        setDate(maskBrDateInput(txt));
+                      onChange={(iso) => {
+                        setDate(iso);
                         if (fieldErrors.date) {
                           setFieldErrors((prev) => ({ ...prev, date: undefined }));
                         }
                       }}
-                      keyboardType="number-pad"
-                      placeholder="13-12-2026"
-                      placeholderTextColor="#9CA3AF"
-                      editable={!isSubmitting}
-                      className="bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins text-brand-black text-base"
+                      disabled={isSubmitting}
                     />
                     {fieldErrors.date ? (
                       <Text className="font-poppins text-neutral-700 text-xs mt-1.5">

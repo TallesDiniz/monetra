@@ -15,18 +15,16 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import {
   ApiError,
-  brDateToIso,
   extractDigitsToCents,
   formatCurrency,
   formatMonthYearPtBr,
   formatShortPtBrDate,
   getTodayIsoDate,
-  isoToBrDate,
-  maskBrDateInput,
   validateInvoicePaymentForm,
   type AccountResponse,
   type InvoicePaymentFormErrors,
 } from '@financas/shared';
+import { DateField } from '../../components/DateField';
 import { accountsApi, creditCardsApi } from '../../services/api';
 
 function parseYearMonthLabel(yearMonth: string | undefined): string {
@@ -70,9 +68,7 @@ export default function PayInvoiceModalScreen() {
       ? remainingAmountCents
       : 0
   );
-  const [paymentDate, setPaymentDate] = useState<string>(
-    isoToBrDate(getTodayIsoDate())
-  );
+  const [paymentDate, setPaymentDate] = useState<string>(getTodayIsoDate());
 
   const [isLoadingAccounts, setIsLoadingAccounts] = useState(true);
   const [fieldErrors, setFieldErrors] = useState<InvoicePaymentFormErrors>({});
@@ -127,15 +123,15 @@ export default function PayInvoiceModalScreen() {
       return;
     }
 
-    const isoPaymentDate = brDateToIso(paymentDate);
+    const isoPaymentDate = paymentDate;
     const errors = validateInvoicePaymentForm({
       accountId,
       amountCents,
       remainingAmountCents,
-      paymentDate: isoPaymentDate ?? '',
+      paymentDate: isoPaymentDate,
     });
     if (errors.paymentDate) {
-      errors.paymentDate = 'Informe uma data válida no formato dd-mm-aaaa.';
+      errors.paymentDate = 'Informe uma data válida.';
     }
     setFieldErrors(errors);
 
@@ -394,22 +390,19 @@ export default function PayInvoiceModalScreen() {
 
               <View className="mb-6">
                 <Text className="font-poppins-medium text-brand-black text-xs mb-2">
-                  Data do pagamento (dd-mm-aaaa)
+                  Data do pagamento
                 </Text>
-                <TextInput
+                <DateField
                   value={paymentDate}
-                  onChangeText={(text) => {
-                    setPaymentDate(maskBrDateInput(text));
+                  onChange={(iso) => {
+                    setPaymentDate(iso);
                     setFieldErrors((prev) => ({
                       ...prev,
                       paymentDate: undefined,
                     }));
                   }}
-                  keyboardType="number-pad"
-                  placeholder="13-12-2026"
-                  placeholderTextColor="#737373"
-                  autoCapitalize="none"
-                  className="bg-white border border-brand-border rounded-2xl px-4 py-3.5 font-poppins text-brand-black text-base"
+                  disabled={isSubmitting}
+                  surface="white"
                 />
                 {fieldErrors.paymentDate ? (
                   <Text className="font-poppins text-brand-black text-xs mt-1.5">
