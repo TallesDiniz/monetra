@@ -13,6 +13,10 @@ public interface InvoicePaymentAllocationRepository extends JpaRepository<Invoic
 
     List<InvoicePaymentAllocation> findAllByInvoicePaymentIdInOrderByCategoryIdAsc(Collection<Long> invoicePaymentIds);
 
+    void deleteAllByInvoicePaymentId(Long invoicePaymentId);
+
+    void deleteAllByInvoicePaymentIdIn(Collection<Long> invoicePaymentIds);
+
     @Query("""
             SELECT a
             FROM InvoicePaymentAllocation a

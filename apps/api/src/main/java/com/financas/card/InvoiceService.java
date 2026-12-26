@@ -2,8 +2,11 @@ package com.financas.card;
 
 import com.financas.category.Category;
 import com.financas.category.CategoryRepository;
+import com.financas.category.CategoryType;
 import com.financas.exception.BusinessException;
 import com.financas.exception.ResourceNotFoundException;
+import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -24,6 +27,8 @@ public class InvoiceService {
     private final CardPurchaseRepository purchaseRepository;
     private final CategoryRepository categoryRepository;
     private final InvoicePaymentLookupPort paymentLookupPort;
+    private final InvoicePaymentService invoicePaymentService;
+    private final Clock clock;
 
     public InvoiceService(
             CreditCardRepository cardRepository,
@@ -31,13 +36,17 @@ public class InvoiceService {
             InstallmentRepository installmentRepository,
             CardPurchaseRepository purchaseRepository,
             CategoryRepository categoryRepository,
-            InvoicePaymentLookupPort paymentLookupPort) {
+            InvoicePaymentLookupPort paymentLookupPort,
+            InvoicePaymentService invoicePaymentService,
+            Clock clock) {
         this.cardRepository = cardRepository;
         this.invoiceRepository = invoiceRepository;
         this.installmentRepository = installmentRepository;
         this.purchaseRepository = purchaseRepository;
         this.categoryRepository = categoryRepository;
         this.paymentLookupPort = paymentLookupPort;
+        this.invoicePaymentService = invoicePaymentService;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -157,6 +166,84 @@ public class InvoiceService {
             ));
         }
         return result;
+    }
+
+    @Transactional
+    public InvoiceDetailResponse updateInvoice(
+            Long userId,
+            Long cardId,
+            String yearMonthRaw,
+            UpdateInvoiceRequest request) {
+        YearMonth yearMonth = parseYearMonth(yearMonthRaw);
+        CreditCard card = cardRepository.findByIdAndUserId(cardId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Cartão de crédito não encontrado."));
+
+        Invoice invoice = invoiceRepository.findByCreditCardIdAndYearMonth(card.getId(), yearMonth.toString())
+                .orElseGet(() -> invoiceRepository.save(new Invoice(
+                        userId,
+                        card.getId(),
+                        yearMonth.toString(),
+                        request.closingDate(),
+                        request.dueDate()
+                )));
+
+        invoice.setClosingDate(request.closingDate());
+        invoice.setDueDate(request.dueDate());
+        invoiceRepository.save(invoice);
+
+        long currentTotalCents = installmentRepository.sumAmountCentsByInvoiceId(invoice.getId());
+        long paidCents = paymentLookupPort.getTotalPaidCents(invoice.getId());
+        long targetTotalCents = request.totalAmountCents();
+
+        if (targetTotalCents < paidCents) {
+            throw new BusinessException(
+                    "O valor total da fatura não pode ser menor que o valor já pago."
+            );
+        }
+
+        long diffCents = targetTotalCents - currentTotalCents;
+        if (diffCents != 0L) {
+            Category othersCategory = resolveOthersExpenseCategory(userId);
+            String description = diffCents < 0L ? "Estorno na fatura" : "Ajuste na fatura";
+            CardPurchase adjustmentPurchase = purchaseRepository.save(new CardPurchase(
+                    userId,
+                    card.getId(),
+                    othersCategory.getId(),
+                    description,
+                    diffCents,
+                    1,
+                    invoice.getClosingDate(),
+                    OffsetDateTime.now(clock)
+            ));
+            installmentRepository.save(new Installment(
+                    adjustmentPurchase.getId(),
+                    invoice.getId(),
+                    1,
+                    diffCents
+            ));
+            installmentRepository.flush();
+
+            if (paidCents > 0L) {
+                invoicePaymentService.recalculateAllocationsForInvoice(userId, invoice);
+            }
+        }
+
+        return getInvoice(userId, cardId, yearMonth.toString());
+    }
+
+    private Category resolveOthersExpenseCategory(Long userId) {
+        List<Category> expenseCategories = categoryRepository
+                .findAllByUserIdAndTypeOrderByNameAsc(userId, CategoryType.EXPENSE);
+
+        return expenseCategories.stream()
+                .filter(cat -> cat.getName() != null && cat.getName().trim().equalsIgnoreCase("Outros"))
+                .findFirst()
+                .orElseGet(() -> categoryRepository.save(new Category(
+                        userId,
+                        "Outros",
+                        CategoryType.EXPENSE,
+                        OffsetDateTime.now(clock)
+                )));
     }
 
     private YearMonth parseYearMonth(String raw) {

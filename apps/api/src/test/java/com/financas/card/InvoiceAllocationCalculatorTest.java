@@ -134,6 +134,19 @@ class InvoiceAllocationCalculatorTest {
         )).isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void normalizesCategorySubtotalsWithNegativeRefundCreditExactToTheCent() {
+        // Food (id=1): 6000, Transport (id=2): 4000, Others refund (id=3): -2000 -> net=8000
+        Map<Long, Long> raw = Map.of(1L, 6000L, 2L, 4000L, 3L, -2000L);
+        Map<Long, Long> normalized = InvoiceAllocationCalculator.normalizeCategorySubtotals(raw);
+
+        assertThat(normalized).containsExactly(
+                Map.entry(1L, 4800L),
+                Map.entry(2L, 3200L)
+        );
+        assertThat(sumValues(normalized)).isEqualTo(8000L);
+    }
+
     private long sumValues(Map<Long, Long> map) {
         return map.values().stream().mapToLong(Long::longValue).sum();
     }
