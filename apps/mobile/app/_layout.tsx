@@ -1,7 +1,7 @@
 import '../global.css';
 
 import { useEffect } from 'react';
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import {
@@ -11,6 +11,7 @@ import {
   Poppins_600SemiBold,
   Poppins_700Bold,
 } from '@expo-google-fonts/poppins';
+import { AppStartupLoader } from '../components/AppStartupLoader';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
 
 void SplashScreen.preventAutoHideAsync();
@@ -36,11 +37,7 @@ function RootNavigator() {
   }, [isAuthenticated, isHydrating, segments, router]);
 
   if (isHydrating) {
-    return (
-      <View className="flex-1 items-center justify-center bg-brand-black">
-        <ActivityIndicator size="large" color="#FFFFFF" />
-      </View>
-    );
+    return <AppStartupLoader />;
   }
 
   return <Stack screenOptions={{ headerShown: false }} />;
