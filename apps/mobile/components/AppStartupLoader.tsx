@@ -47,8 +47,8 @@ export function AppStartupLoader() {
   return (
     <View className="flex-1 items-center justify-center bg-brand-black px-8">
       <Animated.View style={{ opacity: pulseOpacity }} className="items-center mb-6">
-        <Text className="font-poppins-bold text-white text-2xl tracking-tight">
-          Finanças Pessoais
+        <Text className="font-poppins-bold text-white text-3xl tracking-tight">
+          Monetra
         </Text>
       </Animated.View>
       <ActivityIndicator size="large" color="#FFFFFF" />

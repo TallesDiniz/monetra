@@ -15,6 +15,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import {
   ApiError,
+  CREDIT_CARD_BANKS,
   extractDigitsToCents,
   formatCurrency,
   formatInvoiceStatusPtBr,
@@ -24,6 +25,7 @@ import {
   toYearMonth,
   validateCreditCardForm,
   type AccountResponse,
+  type CreditCardBankCode,
   type CreditCardFormErrors,
   type CreditCardResponse,
   type InvoiceDetailResponse,
@@ -36,6 +38,7 @@ import {
   FadeInView,
   SkeletonBlock,
 } from '../../components/AnimatedUi';
+import { BankBadge } from '../../components/BankBadge';
 import { DateField } from '../../components/DateField';
 import { accountsApi, creditCardsApi } from '../../services/api';
 
@@ -61,6 +64,7 @@ export default function CardsScreen() {
   const [cardModalOpen, setCardModalOpen] = useState(false);
   const [editingCard, setEditingCard] = useState<CreditCardResponse | null>(null);
   const [cardName, setCardName] = useState('');
+  const [cardBankCode, setCardBankCode] = useState<CreditCardBankCode>('OTHER');
   const [cardLimitCents, setCardLimitCents] = useState(0);
   const [closingDayText, setClosingDayText] = useState('10');
   const [dueDayText, setDueDayText] = useState('17');
@@ -185,6 +189,7 @@ export default function CardsScreen() {
   function openCreateCardModal() {
     setEditingCard(null);
     setCardName('');
+    setCardBankCode('OTHER');
     setCardLimitCents(0);
     setClosingDayText('10');
     setDueDayText('17');
@@ -196,6 +201,10 @@ export default function CardsScreen() {
   function openEditCardModal(card: CreditCardResponse) {
     setEditingCard(card);
     setCardName(card.name);
+    const matchedBank = CREDIT_CARD_BANKS.find(
+      (b) => b.code === (card.bankCode ?? 'OTHER').toUpperCase()
+    );
+    setCardBankCode(matchedBank ? matchedBank.code : 'OTHER');
     setCardLimitCents(card.limitCents);
     setClosingDayText(String(card.closingDay));
     setDueDayText(String(card.dueDay));
@@ -225,6 +234,7 @@ export default function CardsScreen() {
     try {
       const payload = {
         name: cardName.trim(),
+        bankCode: cardBankCode,
         limitCents: cardLimitCents,
         closingDay,
         dueDay,
@@ -511,10 +521,15 @@ export default function CardsScreen() {
                     onPress={() => setSelectedCardId(card.id)}
                     className={
                       active
-                        ? 'bg-white rounded-full px-4 py-2'
-                        : 'bg-neutral-900 border border-neutral-700 rounded-full px-4 py-2'
+                        ? 'bg-white rounded-full pl-2 pr-4 py-1.5 flex-row items-center gap-2'
+                        : 'bg-neutral-900 border border-neutral-700 rounded-full pl-2 pr-4 py-1.5 flex-row items-center gap-2'
                     }
                   >
+                    <BankBadge
+                      bankCode={card.bankCode}
+                      size="sm"
+                      inverted={!active}
+                    />
                     <Text
                       className={
                         active
@@ -533,14 +548,20 @@ export default function CardsScreen() {
           {selectedCard ? (
             <View className="mt-5 bg-neutral-900 rounded-2xl p-4 border border-neutral-800">
               <View className="flex-row items-center justify-between">
-                <View className="flex-1 pr-3">
-                  <Text className="font-poppins-semibold text-white text-base">
-                    {selectedCard.name}
-                  </Text>
-                  <Text className="font-poppins text-neutral-400 text-xs mt-0.5">
-                    Fecha dia {selectedCard.closingDay} · Vence dia{' '}
-                    {selectedCard.dueDay}
-                  </Text>
+                <View className="flex-row items-center flex-1 pr-3">
+                  <BankBadge bankCode={selectedCard.bankCode} size="md" />
+                  <View className="flex-1 ml-3">
+                    <Text
+                      numberOfLines={1}
+                      className="font-poppins-semibold text-white text-base"
+                    >
+                      {selectedCard.name}
+                    </Text>
+                    <Text className="font-poppins text-neutral-400 text-xs mt-0.5">
+                      Fecha dia {selectedCard.closingDay} · Vence dia{' '}
+                      {selectedCard.dueDay}
+                    </Text>
+                  </View>
                 </View>
 
                 <View className="flex-row gap-2">
@@ -929,6 +950,47 @@ export default function CardsScreen() {
                     {cardFormErrors.name}
                   </Text>
                 ) : null}
+              </View>
+
+              <View>
+                <Text className="font-poppins-medium text-brand-black text-xs mb-1.5">
+                  Banco / Instituição
+                </Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 8 }}
+                >
+                  {CREDIT_CARD_BANKS.map((bank) => {
+                    const selected = bank.code === cardBankCode;
+                    return (
+                      <Pressable
+                        key={bank.code}
+                        onPress={() => setCardBankCode(bank.code)}
+                        className={
+                          selected
+                            ? 'flex-row items-center gap-1.5 rounded-full pl-1.5 pr-3 py-1.5 bg-brand-black border border-brand-black'
+                            : 'flex-row items-center gap-1.5 rounded-full pl-1.5 pr-3 py-1.5 bg-brand-surface border border-brand-border'
+                        }
+                      >
+                        <BankBadge
+                          bankCode={bank.code}
+                          size="sm"
+                          inverted={selected}
+                        />
+                        <Text
+                          className={
+                            selected
+                              ? 'font-poppins-medium text-white text-xs'
+                              : 'font-poppins text-brand-black text-xs'
+                          }
+                        >
+                          {bank.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
               </View>
 
               <View>

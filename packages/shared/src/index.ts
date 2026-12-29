@@ -82,11 +82,14 @@ export type {
   TransactionType,
   UpdateTransactionRequest,
 } from './types/transaction';
+export { CREDIT_CARD_BANKS } from './types/card';
 export type {
   CardPurchaseResponse,
   CreateCardPurchaseRequest,
   CreateCreditCardRequest,
   CreateInvoicePaymentRequest,
+  CreditCardBankCode,
+  CreditCardBankOption,
   CreditCardResponse,
   InstallmentSummaryResponse,
   InvoiceDetailResponse,
