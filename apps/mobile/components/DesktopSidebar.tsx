@@ -5,7 +5,13 @@ import { useAuth } from '../contexts/AuthContext';
 
 interface SidebarItem {
   label: string;
-  href: '/(tabs)' | '/(tabs)/analytics' | '/(tabs)/transactions' | '/(tabs)/cards' | '/(tabs)/profile';
+  href:
+    | '/(tabs)'
+    | '/(tabs)/analytics'
+    | '/(tabs)/transactions'
+    | '/(tabs)/cards'
+    | '/(tabs)/goals'
+    | '/(tabs)/profile';
   matchPaths: string[];
   icon: keyof typeof Ionicons.glyphMap;
   activeIcon: keyof typeof Ionicons.glyphMap;
@@ -39,6 +45,13 @@ const NAV_ITEMS: SidebarItem[] = [
     matchPaths: ['/cards'],
     icon: 'card-outline',
     activeIcon: 'card',
+  },
+  {
+    label: 'Metas',
+    href: '/(tabs)/goals',
+    matchPaths: ['/goals'],
+    icon: 'flag-outline',
+    activeIcon: 'flag',
   },
   {
     label: 'Perfil',

@@ -132,6 +132,13 @@ export default function TabsLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="goals"
+        options={{
+          title: 'Metas',
+          href: null,
+        }}
+      />
         </Tabs>
       </View>
     </View>
