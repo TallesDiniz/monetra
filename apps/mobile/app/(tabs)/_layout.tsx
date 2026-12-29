@@ -136,7 +136,8 @@ export default function TabsLayout() {
         name="goals"
         options={{
           title: 'Metas',
-          href: null,
+          tabBarItemStyle: { display: 'none' },
+          tabBarButton: () => null,
         }}
       />
         </Tabs>

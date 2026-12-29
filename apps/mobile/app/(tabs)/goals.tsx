@@ -313,29 +313,39 @@ export default function GoalsScreen() {
       <StatusBar style="light" />
       <View className="flex-1 min-h-0 bg-brand-black">
         <View className="px-6 pt-8 pb-6 bg-brand-black">
-          <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center gap-3 flex-1 pr-3">
+          <View className="flex-row items-center justify-between gap-2">
+            <View className="flex-row items-center gap-3 flex-1 min-w-0">
               {!isDesktop ? (
                 <Pressable
                   onPress={() => router.back()}
-                  className="w-9 h-9 rounded-full bg-neutral-900 border border-neutral-800 items-center justify-center active:opacity-80"
+                  className="w-9 h-9 shrink-0 rounded-full bg-neutral-900 border border-neutral-800 items-center justify-center active:opacity-80"
                 >
                   <Ionicons name="arrow-back" size={18} color="#FFFFFF" />
                 </Pressable>
               ) : null}
-              <View>
-                <Text className="font-poppins-bold text-white text-2xl">
+              <View className="flex-1 min-w-0">
+                <Text
+                  numberOfLines={1}
+                  className={
+                    isDesktop
+                      ? 'font-poppins-bold text-white text-2xl'
+                      : 'font-poppins-bold text-white text-lg'
+                  }
+                >
                   Metas & Compras
                 </Text>
-                <Text className="font-poppins text-neutral-400 text-xs mt-0.5">
-                  Planejamento financeiro e listas de compras
+                <Text
+                  numberOfLines={1}
+                  className="font-poppins text-neutral-400 text-xs mt-0.5"
+                >
+                  Objetivos e listas de compras
                 </Text>
               </View>
             </View>
 
             <Pressable
               onPress={openCreateModal}
-              className="bg-white rounded-full px-4 py-2 active:opacity-80"
+              className="bg-white rounded-full px-3.5 py-2 shrink-0 active:opacity-80"
             >
               <Text className="font-poppins-semibold text-brand-black text-xs">
                 + Nova meta
