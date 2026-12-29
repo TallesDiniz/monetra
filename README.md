@@ -28,7 +28,7 @@ Aplicação gratuita (custo **R$ 0,00**) de controle financeiro pessoal para **c
 | **Shared** | Pacote `@financas/shared` com tipos TypeScript, validadores, formatadores `R$` e cliente da API |
 | **Backend** | Java 17 + Spring Boot 3, Spring Security (JWT), JPA/Hibernate, Flyway |
 | **Banco de Dados** | PostgreSQL (Supabase — plano gratuito) |
-| **Testes** | JUnit 5 + MockMvc (59 testes no backend) · Jest (32 testes em `shared` e `mobile`) |
+| **Testes** | JUnit 5 + MockMvc (67 testes no backend) · Jest (33 testes em `shared` e `mobile`) |
 | **CI & Deploy** | GitHub Actions · Render (API Docker) · Vercel (Expo Web SPA) · Expo Go (iOS/Android) |
 
 ---
@@ -38,7 +38,7 @@ Aplicação gratuita (custo **R$ 0,00**) de controle financeiro pessoal para **c
 ```text
 financas-pessoais/
 ├── apps/
-│   ├── api/            # Backend Spring Boot + Dockerfile + migrações Flyway (V1..V6)
+│   ├── api/            # Backend Spring Boot + Dockerfile + migrações Flyway (V1..V7)
 │   └── mobile/         # App Expo (iOS, Android e Web)
 ├── packages/
 │   └── shared/         # Tipos TypeScript, validadores, formatadores e cliente HTTP
@@ -76,7 +76,7 @@ Configure as variáveis de ambiente (ver `apps/api/.env.example`) e rode:
 
 ```bash
 cd apps/api
-./mvnw test                # Executa os 59 testes (JUnit 5 + H2 em modo PostgreSQL)
+./mvnw test                # Executa os 67 testes (JUnit 5 + H2 em modo PostgreSQL)
 ./mvnw spring-boot:run     # Sobe a API na porta 8080 (ou $PORT)
 ```
 
@@ -89,3 +89,9 @@ cd apps/api
 - [docs/KANBAN-FASE1.md](./docs/KANBAN-FASE1.md) — Quadro Kanban da Fase 1 (MVP)
 - [docs/DEPLOY-GRATUITO.md](./docs/DEPLOY-GRATUITO.md) — Guia passo a passo de deploy gratuito (Supabase + Render + Vercel + Expo Go)
 - [docs/FASE2-METAS-ESTUDOS.md](./docs/FASE2-METAS-ESTUDOS.md) — Planejamento da Fase 2 (Metas e Estudos)
+
+---
+
+## Licença
+
+Distribuído sob a licença **MIT**. Veja [LICENSE](./LICENSE) para mais informações.
