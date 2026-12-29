@@ -13,6 +13,7 @@ import {
 } from '@expo-google-fonts/poppins';
 import { AppStartupLoader } from '../components/AppStartupLoader';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -44,6 +45,7 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
+  const { isDesktop } = useResponsiveLayout();
   const [fontsLoaded, fontError] = useFonts({
     Poppins_400Regular,
     Poppins_500Medium,
@@ -63,7 +65,7 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
-      {Platform.OS === 'web' ? (
+      {Platform.OS === 'web' && !isDesktop ? (
         <View
           style={{ flex: 1, height: '100%', width: '100%', minHeight: 0 }}
           className="bg-neutral-950 items-center justify-center"
