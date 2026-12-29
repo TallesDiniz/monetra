@@ -40,10 +40,12 @@ import {
 } from '../../components/AnimatedUi';
 import { BankBadge } from '../../components/BankBadge';
 import { DateField } from '../../components/DateField';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { accountsApi, creditCardsApi } from '../../services/api';
 
 export default function CardsScreen() {
   const router = useRouter();
+  const { isDesktop } = useResponsiveLayout();
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
@@ -665,7 +667,12 @@ export default function CardsScreen() {
               style={{ flex: 1, minHeight: 0 }}
               className="flex-1 min-h-0"
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ paddingBottom: 120 }}
+              contentContainerStyle={{
+                paddingBottom: isDesktop ? 40 : 120,
+                maxWidth: isDesktop ? 1120 : undefined,
+                width: '100%',
+                alignSelf: 'center',
+              }}
               refreshControl={
                 <RefreshControl
                   refreshing={isRefreshing}
@@ -716,8 +723,17 @@ export default function CardsScreen() {
                   <SkeletonBlock height={64} />
                 </View>
               ) : (
-                <FadeInView>
-                  <View className="bg-brand-card rounded-2xl p-5 border border-brand-border mb-5">
+                <FadeInView
+                  style={
+                    isDesktop
+                      ? { flexDirection: 'row', gap: 24, alignItems: 'flex-start' }
+                      : undefined
+                  }
+                >
+                  <View
+                    style={isDesktop ? { flex: 0.9 } : undefined}
+                    className="bg-brand-card rounded-2xl p-5 border border-brand-border mb-5"
+                  >
                     <View className="flex-row items-center justify-between">
                       <Text className="font-poppins text-brand-muted text-xs">
                         Total da fatura
@@ -802,6 +818,7 @@ export default function CardsScreen() {
                     ) : null}
                   </View>
 
+                  <View style={isDesktop ? { flex: 1.1 } : undefined}>
                   <Text className="font-poppins-semibold text-brand-black text-sm mb-3">
                     Lançamentos da fatura
                   </Text>
@@ -903,6 +920,7 @@ export default function CardsScreen() {
                       </View>
                     </View>
                   ) : null}
+                  </View>
                 </FadeInView>
               )}
             </ScrollView>

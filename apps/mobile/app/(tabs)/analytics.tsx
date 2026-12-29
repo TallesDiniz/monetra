@@ -27,6 +27,7 @@ import {
   SkeletonBlock,
 } from '../../components/AnimatedUi';
 import { DonutChart } from '../../components/DonutChart';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { analyticsApi } from '../../services/api';
 
 const BAR_MAX_HEIGHT = 128;
@@ -48,6 +49,7 @@ function computeBarHeight(valueCents: number, maxCents: number): number {
 }
 
 export default function AnalyticsScreen() {
+  const { isDesktop } = useResponsiveLayout();
   const now = new Date();
   const [period, setPeriod] = useState<AnalyticsPeriod>('MONTH');
   const [year, setYear] = useState(now.getFullYear());
@@ -235,7 +237,12 @@ export default function AnalyticsScreen() {
             style={{ flex: 1, minHeight: 0 }}
             className="flex-1 min-h-0"
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: 120 }}
+            contentContainerStyle={{
+              paddingBottom: isDesktop ? 40 : 120,
+              maxWidth: isDesktop ? 1120 : undefined,
+              width: '100%',
+              alignSelf: 'center',
+            }}
             refreshControl={
               <RefreshControl
                 refreshing={isRefreshing}
@@ -322,9 +329,18 @@ export default function AnalyticsScreen() {
                 <SkeletonBlock height={208} />
               </View>
             ) : (
-              <FadeInView>
+              <FadeInView
+                style={
+                  isDesktop
+                    ? { flexDirection: 'row', gap: 24, alignItems: 'flex-start' }
+                    : undefined
+                }
+              >
                 {/* Monochrome Balance Bar Chart */}
-                <View className="bg-brand-card rounded-2xl p-5 border border-brand-border mb-6">
+                <View
+                  style={isDesktop ? { flex: 1 } : undefined}
+                  className="bg-brand-card rounded-2xl p-5 border border-brand-border mb-6"
+                >
                   <View className="flex-row items-center justify-between mb-4">
                     <Text className="font-poppins-semibold text-brand-black text-sm">
                       Balanço (Receitas x Despesas)
@@ -436,7 +452,10 @@ export default function AnalyticsScreen() {
                 </View>
 
                 {/* Monochrome Category Comparison Chart */}
-                <View className="bg-brand-card rounded-2xl p-5 border border-brand-border">
+                <View
+                  style={isDesktop ? { flex: 1.15 } : undefined}
+                  className="bg-brand-card rounded-2xl p-5 border border-brand-border"
+                >
                   <View className="flex-row items-center justify-between mb-4">
                     <Text className="font-poppins-semibold text-brand-black text-sm">
                       Por categoria
