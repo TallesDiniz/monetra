@@ -226,6 +226,22 @@ class AnalyticsChartsIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalAmountCents").value(0))
                 .andExpect(jsonPath("$.categories.length()").value(0));
+
+        // 8. Month-over-month comparison: June 2027 (6667) vs May 2027 (4333) -> delta = +2334 (+53%)
+        mockMvc.perform(get("/api/v1/analytics/by-category")
+                        .param("period", "MONTH")
+                        .param("year", "2027")
+                        .param("month", "6")
+                        .param("type", "EXPENSE")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(userA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalAmountCents").value(6667))
+                .andExpect(jsonPath("$.previousTotalAmountCents").value(4333))
+                .andExpect(jsonPath("$.deltaAmountCents").value(2334))
+                .andExpect(jsonPath("$.deltaPercentage").value(53))
+                .andExpect(jsonPath("$.categoryChanges.length()").value(3))
+                .andExpect(jsonPath("$.categoryChanges[0].categoryId").value(catB.id()))
+                .andExpect(jsonPath("$.categoryChanges[0].deltaAmountCents").value(1000));
     }
 
     private AuthResponse registerUser(String name, String email) throws Exception {
