@@ -199,6 +199,6 @@ Observação sobre o WSL 2: o emulador Android roda mal dentro do WSL. Para test
   - Prever abstração de provedor (`AiProvider`) para permitir começar em planos gratuitos (ex.: Gemini API Free Tier, Groq, OpenRouter `:free`) e migrar depois para APIs pagas de baixo custo (ex.: DeepSeek) se necessário.
   - A IA interpreta linguagem natural e gera resumos com base em JSONs enxutos agregados pelo backend; **todo cálculo financeiro e validação de centavos permanece determinístico no backend**.
 - **Monetização e Abertura para Terceiros (Pós-validação):**
-  - Repositório mantido **privado** por enquanto (avaliação de eventual abertura de código apenas no futuro, se fizer sentido).
+  - Repositório **público** sob licença MIT (portfólio e open source; credenciais sempre isoladas em variáveis de ambiente).
   - Estratégia prevista: **SaaS / Freemium** (núcleo financeiro gratuito e recursos com custo operacional — como IA ou automações — em plano pago/assinatura).
   - Quando abrir para terceiros em produção, incluir obrigatoriamente: fluxo de recuperação de senha por e-mail, Política de Privacidade/Termos de Uso, **exclusão de conta e dados (LGPD / App Store)**, backups automáticos e rate limiting na API.

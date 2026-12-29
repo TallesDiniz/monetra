@@ -50,27 +50,18 @@ Cada meta possui:
 
 ---
 
-## 5. Mapeamento do Planejamento 2027 (Caso de Uso Real)
+## 5. Exemplos de Uso (Metas Financeiras, Compras e Estudos)
 
-Baseado no arquivo `Planejamento 2027 -.txt`:
-
-| Área | Meta | Prioridade | Tipo sugerido | Detalhes / Subitens |
+| Área | Meta (exemplo) | Prioridade | Tipo sugerido | Detalhes / Subitens |
 |---|---|---|---|---|
-| **Visual** | Mudar estilo de cabelo | Principal | Checklist (ou simples) | 1 item concluível |
-| **Visual** | Mudar estilo de roupas (clássico minimalista) | Principal | Checklist + Custo opcional | Lista de peças-chave |
-| **Visual** | Comprar óculos | Principal | Financeira | Valor-alvo estimado |
-| **Financeiras** | Reserva de no mínimo 3 meses de salário | Principal | Financeira | Valor-alvo = `3 × salário`, vínculo opcional com conta de reserva |
-| **Financeiras** | Ter uma fonte de renda extra | Principal | Checklist | Etapas para estruturar renda extra |
-| **Pessoais** | Tirar CNH | Principal | Financeira ou Checklist | Exame, autoescola, provas (com custo por etapa) |
-| **Pessoais** | Terminar setup | Principal | Checklist + Custo opcional | Mouse, teclado, fone/headset, controle (PS5 ou Xbox Series) |
-| **Pessoais** | Comprar violão ou guitarra | Principal | Financeira | Valor-alvo estimado |
-| **Pessoais** | Coleção de no mínimo 20 livros | Principal | Numérica | Alvo: `20`, unidade: `livros` |
-| **Pessoais** | Ler no mínimo 6 livros no ano | Principal | Numérica | Alvo: `6`, unidade: `livros` |
-| **Estudos** | *(Exemplo)* Concluir trilha Spring Boot / React Native | Principal | Checklist | Módulos/projetos como subitens |
-| **Estudos** | *(Exemplo)* Prática semanal de algoritmos | Principal | Numérica | Alvo: `50`, unidade: `exercícios` |
-| **Pessoais** | Comprar um notebook | Opcional | Financeira | Valor-alvo estimado |
-| **Pessoais** | Trocar de guarda-roupa | Opcional | Financeira | Valor-alvo estimado |
-| **Pessoais** | Reformar quarto | Opcional | Checklist + Custo opcional | Pintura, móveis, iluminação |
+| **Financeiras** | Reserva de emergência (6 meses) | Principal | Financeira | Valor-alvo em centavos, vínculo opcional com conta de reserva |
+| **Financeiras** | Viagem anual | Principal | Financeira | Aportes mensais manuais até atingir o objetivo |
+| **Compras** | Montar setup de trabalho | Principal | Checklist + Custo opcional | Monitor, teclado, mouse, fone (com custo estimado por item) |
+| **Compras** | Trocar notebook | Opcional | Financeira | Valor-alvo estimado |
+| **Pessoais** | Reforma / organização de ambiente | Opcional | Checklist + Custo opcional | Lista de itens e serviços com custo estimado |
+| **Estudos** | Concluir trilha Spring Boot / React Native | Principal | Checklist | Módulos/projetos como subitens |
+| **Estudos** | Leitura anual | Principal | Numérica | Alvo: `6`, unidade: `livros` |
+| **Estudos** | Prática semanal de algoritmos | Principal | Numérica | Alvo: `50`, unidade: `exercícios` |
 
 ---
 
