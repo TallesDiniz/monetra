@@ -290,6 +290,37 @@ export default function HomeScreen() {
               </View>
             ) : null}
 
+            {/* Quick access hub for Mobile (Opção A: Metas & Compras shortcut) */}
+            {!isDesktop ? (
+              <View className="flex-row gap-3 mb-5">
+                <Pressable
+                  onPress={() => router.push('/(tabs)/goals')}
+                  className="flex-1 flex-row items-center justify-between bg-brand-card rounded-2xl px-4 py-3.5 border border-brand-border active:opacity-80"
+                >
+                  <View className="flex-row items-center flex-1 pr-2">
+                    <View className="w-9 h-9 rounded-xl bg-brand-black items-center justify-center mr-3">
+                      <Ionicons name="flag-outline" size={16} color="#FFFFFF" />
+                    </View>
+                    <View className="flex-1">
+                      <Text
+                        numberOfLines={1}
+                        className="font-poppins-semibold text-brand-black text-xs"
+                      >
+                        Metas & Compras
+                      </Text>
+                      <Text
+                        numberOfLines={1}
+                        className="font-poppins text-brand-muted text-[11px]"
+                      >
+                        Objetivos e listas
+                      </Text>
+                    </View>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color="#737373" />
+                </Pressable>
+              </View>
+            ) : null}
+
             {isLoading && !summary ? (
               <View className="gap-4">
                 <SkeletonBlock height={112} />

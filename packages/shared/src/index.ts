@@ -51,6 +51,7 @@ export type { ListCategoriesParams } from './api/categories';
 export { createTransactionsApi } from './api/transactions';
 export { createCreditCardsApi } from './api/cards';
 export { createAnalyticsApi } from './api/analytics';
+export { createGoalsApi } from './api/goals';
 export type {
   ApiErrorResponse,
   FieldErrorResponse,
@@ -113,3 +114,14 @@ export type {
   GetHomeSummaryParams,
   HomeSummaryResponse,
 } from './types/analytics';
+export type {
+  ContributeGoalRequest,
+  CreateGoalItemRequest,
+  CreateGoalRequest,
+  GoalItemResponse,
+  GoalPriority,
+  GoalResponse,
+  GoalType,
+  UpdateGoalItemRequest,
+  UpdateGoalRequest,
+} from './types/goal';
