@@ -50,6 +50,9 @@ export interface CategoryBreakdownItemResponse {
   categoryName: string;
   amountCents: number;
   percentage: number;
+  previousAmountCents: number;
+  deltaAmountCents: number;
+  deltaPercentage: number | null;
 }
 
 export interface CategoryAnalyticsResponse {
@@ -58,5 +61,9 @@ export interface CategoryAnalyticsResponse {
   month: number | null;
   type: TransactionType;
   totalAmountCents: number;
+  previousTotalAmountCents: number;
+  deltaAmountCents: number;
+  deltaPercentage: number | null;
   categories: CategoryBreakdownItemResponse[];
+  categoryChanges: CategoryBreakdownItemResponse[];
 }
