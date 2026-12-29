@@ -5,6 +5,7 @@ import com.financas.exception.ResourceNotFoundException;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,6 +54,7 @@ public class CreditCardService {
                 request.dueDay(),
                 OffsetDateTime.now(clock)
         );
+        card.setBankCode(normalizeBankCode(request.bankCode()));
         return CreditCardResponse.from(cardRepository.save(card), 0L);
     }
 
@@ -60,6 +62,7 @@ public class CreditCardService {
     public CreditCardResponse update(Long userId, Long cardId, UpdateCreditCardRequest request) {
         CreditCard card = getOwnedCard(userId, cardId);
         card.setName(request.name().trim());
+        card.setBankCode(normalizeBankCode(request.bankCode()));
         card.setLimitCents(request.limitCents());
         card.setClosingDay(request.closingDay());
         card.setDueDay(request.dueDay());
@@ -92,6 +95,13 @@ public class CreditCardService {
         long totalPaidCents = paymentLookupPort.getTotalPaidCentsForCard(userId, card.getId());
         long usedLimitCents = Math.max(0L, totalBilledCents - totalPaidCents);
         return CreditCardResponse.from(card, usedLimitCents);
+    }
+
+    private String normalizeBankCode(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "OTHER";
+        }
+        return raw.trim().toUpperCase(Locale.ROOT);
     }
 
     private CreditCard getOwnedCard(Long userId, Long cardId) {

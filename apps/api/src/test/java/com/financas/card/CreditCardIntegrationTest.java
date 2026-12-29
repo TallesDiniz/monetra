@@ -93,10 +93,11 @@ class CreditCardIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, bearer(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                new CreateCreditCardRequest("Nubank", 500000L, 10, 17)
+                                new CreateCreditCardRequest("Nubank", 500000L, 10, 17, "nubank")
                         )))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.name").value("Nubank"))
+                .andExpect(jsonPath("$.bankCode").value("NUBANK"))
                 .andExpect(jsonPath("$.limitCents").value(500000))
                 .andExpect(jsonPath("$.usedLimitCents").value(0))
                 .andExpect(jsonPath("$.remainingLimitCents").value(500000))
@@ -132,10 +133,11 @@ class CreditCardIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, bearer(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                new UpdateCreditCardRequest("Nubank Ultravioleta", 1000000L, 12, 20)
+                                new UpdateCreditCardRequest("Nubank Ultravioleta", 1000000L, 12, 20, "ITAU")
                         )))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Nubank Ultravioleta"))
+                .andExpect(jsonPath("$.bankCode").value("ITAU"))
                 .andExpect(jsonPath("$.limitCents").value(1000000))
                 .andExpect(jsonPath("$.closingDay").value(12))
                 .andExpect(jsonPath("$.dueDay").value(20));

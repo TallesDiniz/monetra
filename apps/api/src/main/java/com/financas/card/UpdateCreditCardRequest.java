@@ -24,6 +24,12 @@ public record UpdateCreditCardRequest(
         @NotNull(message = "O dia de vencimento é obrigatório.")
         @Min(value = 1, message = "O dia de vencimento deve estar entre 1 e 31.")
         @Max(value = 31, message = "O dia de vencimento deve estar entre 1 e 31.")
-        Integer dueDay
+        Integer dueDay,
+
+        @Size(max = 32, message = "O código do banco deve ter no máximo 32 caracteres.")
+        String bankCode
 ) {
+    public UpdateCreditCardRequest(String name, Long limitCents, Integer closingDay, Integer dueDay) {
+        this(name, limitCents, closingDay, dueDay, "OTHER");
+    }
 }

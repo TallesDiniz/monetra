@@ -1,8 +1,46 @@
 export type InvoiceStatus = 'OPEN' | 'PARTIAL' | 'PAID';
 
+export type CreditCardBankCode =
+  | 'NUBANK'
+  | 'INTER'
+  | 'ITAU'
+  | 'BRADESCO'
+  | 'SANTANDER'
+  | 'BB'
+  | 'CAIXA'
+  | 'C6'
+  | 'MERCADO_PAGO'
+  | 'BTG'
+  | 'XP'
+  | 'PICPAY'
+  | 'OTHER';
+
+export interface CreditCardBankOption {
+  code: CreditCardBankCode;
+  label: string;
+  shortLabel: string;
+}
+
+export const CREDIT_CARD_BANKS: CreditCardBankOption[] = [
+  { code: 'NUBANK', label: 'Nubank', shortLabel: 'Nu' },
+  { code: 'INTER', label: 'Inter', shortLabel: 'in' },
+  { code: 'ITAU', label: 'Itaú', shortLabel: 'It' },
+  { code: 'BRADESCO', label: 'Bradesco', shortLabel: 'Br' },
+  { code: 'SANTANDER', label: 'Santander', shortLabel: 'Sa' },
+  { code: 'BB', label: 'Banco do Brasil', shortLabel: 'BB' },
+  { code: 'CAIXA', label: 'Caixa', shortLabel: 'Cx' },
+  { code: 'C6', label: 'C6 Bank', shortLabel: 'C6' },
+  { code: 'MERCADO_PAGO', label: 'Mercado Pago', shortLabel: 'MP' },
+  { code: 'BTG', label: 'BTG Pactual', shortLabel: 'BTG' },
+  { code: 'XP', label: 'XP', shortLabel: 'XP' },
+  { code: 'PICPAY', label: 'PicPay', shortLabel: 'PP' },
+  { code: 'OTHER', label: 'Outro', shortLabel: '' },
+];
+
 export interface CreditCardResponse {
   id: number;
   name: string;
+  bankCode: CreditCardBankCode | string;
   limitCents: number;
   usedLimitCents: number;
   remainingLimitCents: number;
@@ -15,6 +53,7 @@ export interface CreditCardResponse {
 
 export interface CreateCreditCardRequest {
   name: string;
+  bankCode?: CreditCardBankCode | string;
   limitCents: number;
   closingDay: number;
   dueDay: number;
@@ -22,6 +61,7 @@ export interface CreateCreditCardRequest {
 
 export interface UpdateCreditCardRequest {
   name: string;
+  bankCode?: CreditCardBankCode | string;
   limitCents: number;
   closingDay: number;
   dueDay: number;

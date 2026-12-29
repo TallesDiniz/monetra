@@ -22,6 +22,9 @@ public class CreditCard {
     @Column(nullable = false, length = 100)
     private String name;
 
+    @Column(name = "bank_code", nullable = false, length = 32)
+    private String bankCode = "OTHER";
+
     @Column(name = "limit_cents", nullable = false)
     private long limitCents;
 
@@ -69,6 +72,14 @@ public class CreditCard {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public String getBankCode() {
+        return bankCode;
+    }
+
+    public void setBankCode(String bankCode) {
+        this.bankCode = bankCode;
     }
 
     public long getLimitCents() {
