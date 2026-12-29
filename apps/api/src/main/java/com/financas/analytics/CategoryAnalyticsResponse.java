@@ -9,6 +9,10 @@ public record CategoryAnalyticsResponse(
         Integer month,
         TransactionType type,
         long totalAmountCents,
-        List<CategoryBreakdownItemResponse> categories
+        long previousTotalAmountCents,
+        long deltaAmountCents,
+        Integer deltaPercentage,
+        List<CategoryBreakdownItemResponse> categories,
+        List<CategoryBreakdownItemResponse> categoryChanges
 ) {
 }

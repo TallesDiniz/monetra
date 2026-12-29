@@ -26,6 +26,7 @@ import {
   FadeInView,
   SkeletonBlock,
 } from '../../components/AnimatedUi';
+import { DonutChart } from '../../components/DonutChart';
 import { analyticsApi } from '../../services/api';
 
 const BAR_MAX_HEIGHT = 128;
@@ -53,6 +54,9 @@ export default function AnalyticsScreen() {
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [categoryType, setCategoryType] = useState<TransactionType>('EXPENSE');
   const [selectedBucketIndex, setSelectedBucketIndex] = useState<number | null>(
+    null
+  );
+  const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(
     null
   );
 
@@ -106,10 +110,12 @@ export default function AnalyticsScreen() {
   function handleChangePeriod(next: AnalyticsPeriod) {
     setPeriod(next);
     setSelectedBucketIndex(null);
+    setSelectedCategoryId(null);
   }
 
   function handlePreviousPeriod() {
     setSelectedBucketIndex(null);
+    setSelectedCategoryId(null);
     if (period === 'YEAR') {
       setYear((prev) => prev - 1);
       return;
@@ -124,6 +130,7 @@ export default function AnalyticsScreen() {
 
   function handleNextPeriod() {
     setSelectedBucketIndex(null);
+    setSelectedCategoryId(null);
     if (period === 'YEAR') {
       setYear((prev) => prev + 1);
       return;
@@ -153,6 +160,22 @@ export default function AnalyticsScreen() {
 
   const categories = categoryData?.categories ?? [];
   const totalCategoryCents = categoryData?.totalAmountCents ?? 0;
+  const previousTotalCategoryCents = categoryData?.previousTotalAmountCents ?? 0;
+  const deltaCategoryCents = categoryData?.deltaAmountCents ?? 0;
+  const deltaCategoryPercent = categoryData?.deltaPercentage ?? null;
+  const categoryChanges = categoryData?.categoryChanges ?? [];
+
+  const donutSlices = categories.map((cat, idx) => ({
+    id: cat.categoryId,
+    label: cat.categoryName,
+    amountCents: cat.amountCents,
+    percentage: cat.percentage,
+    color: MONOCHROME_SHADES[Math.min(idx, MONOCHROME_SHADES.length - 1)],
+  }));
+
+  const previousPeriodLabel =
+    period === 'MONTH' ? 'mês anterior' : 'ano anterior';
+  const comparisonVerb = categoryType === 'EXPENSE' ? 'gasto' : 'recebido';
 
   return (
     <SafeAreaView style={{ flex: 1, minHeight: 0 }} className="flex-1 min-h-0 bg-brand-black">
@@ -430,7 +453,10 @@ export default function AnalyticsScreen() {
 
                   <View className="flex-row bg-brand-surface border border-brand-border rounded-full p-1 mb-5">
                     <Pressable
-                      onPress={() => setCategoryType('EXPENSE')}
+                      onPress={() => {
+                        setCategoryType('EXPENSE');
+                        setSelectedCategoryId(null);
+                      }}
                       className={
                         categoryType === 'EXPENSE'
                           ? 'flex-1 bg-brand-black rounded-full py-2 items-center'
@@ -449,7 +475,10 @@ export default function AnalyticsScreen() {
                     </Pressable>
 
                     <Pressable
-                      onPress={() => setCategoryType('INCOME')}
+                      onPress={() => {
+                        setCategoryType('INCOME');
+                        setSelectedCategoryId(null);
+                      }}
                       className={
                         categoryType === 'INCOME'
                           ? 'flex-1 bg-brand-black rounded-full py-2 items-center'
@@ -468,6 +497,75 @@ export default function AnalyticsScreen() {
                     </Pressable>
                   </View>
 
+                  {/* Period-over-period comparison summary */}
+                  <View className="bg-brand-surface rounded-2xl p-4 border border-brand-border mb-5">
+                    <View className="flex-row items-center justify-between">
+                      <Text className="font-poppins-semibold text-brand-black text-xs">
+                        Comparativo com {previousPeriodLabel}
+                      </Text>
+                      {deltaCategoryPercent !== null ? (
+                        <View className="bg-white border border-brand-border rounded-full px-2.5 py-0.5">
+                          <Text className="font-poppins-semibold text-brand-black text-[11px]">
+                            {deltaCategoryPercent > 0
+                              ? `+${deltaCategoryPercent}%`
+                              : `${deltaCategoryPercent}%`}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+
+                    <Text className="font-poppins text-brand-black text-xs mt-1.5 leading-5">
+                      {deltaCategoryCents === 0
+                        ? `Mesmo valor do ${previousPeriodLabel} (${formatCurrency(previousTotalCategoryCents)}).`
+                        : deltaCategoryCents > 0
+                          ? `${formatCurrency(deltaCategoryCents)} a mais ${comparisonVerb} em relação ao ${previousPeriodLabel} (${formatCurrency(previousTotalCategoryCents)}).`
+                          : `${formatCurrency(-deltaCategoryCents)} a menos ${comparisonVerb} em relação ao ${previousPeriodLabel} (${formatCurrency(previousTotalCategoryCents)}).`}
+                    </Text>
+
+                    {categoryChanges.length > 0 ? (
+                      <View className="mt-3 pt-3 border-t border-brand-border gap-2">
+                        <Text className="font-poppins-medium text-brand-muted text-[11px]">
+                          Maiores mudanças por categoria
+                        </Text>
+                        {categoryChanges.slice(0, 3).map((change) => {
+                          const isIncrease = change.deltaAmountCents > 0;
+                          return (
+                            <View
+                              key={change.categoryId}
+                              className="flex-row items-center justify-between"
+                            >
+                              <View className="flex-row items-center flex-1 pr-2">
+                                <Ionicons
+                                  name={
+                                    isIncrease
+                                      ? 'arrow-up-outline'
+                                      : 'arrow-down-outline'
+                                  }
+                                  size={13}
+                                  color="#0A0A0A"
+                                />
+                                <Text
+                                  numberOfLines={1}
+                                  className="font-poppins-medium text-brand-black text-xs ml-1.5"
+                                >
+                                  {change.categoryName}
+                                </Text>
+                              </View>
+                              <Text className="font-poppins-semibold text-brand-black text-xs">
+                                {isIncrease
+                                  ? `+ ${formatCurrency(change.deltaAmountCents)}`
+                                  : `- ${formatCurrency(-change.deltaAmountCents)}`}
+                                {change.deltaPercentage !== null
+                                  ? ` (${change.deltaPercentage > 0 ? '+' : ''}${change.deltaPercentage}%)`
+                                  : ' (novo)'}
+                              </Text>
+                            </View>
+                          );
+                        })}
+                      </View>
+                    ) : null}
+                  </View>
+
                   {categories.length === 0 ? (
                     <View className="py-6 items-center">
                       <Text className="font-poppins text-brand-muted text-xs text-center">
@@ -475,46 +573,70 @@ export default function AnalyticsScreen() {
                       </Text>
                     </View>
                   ) : (
-                    <View className="gap-4">
-                      {categories.map((cat, idx) => {
-                        const shade =
-                          MONOCHROME_SHADES[
-                            Math.min(idx, MONOCHROME_SHADES.length - 1)
-                          ];
-                        const barWidthPercent = Math.max(
-                          4,
-                          Math.min(100, cat.percentage)
-                        );
-                        return (
-                          <View key={cat.categoryId}>
-                            <View className="flex-row items-center justify-between mb-1.5">
-                              <View className="flex-row items-center flex-1 pr-3">
-                                <Text
-                                  numberOfLines={1}
-                                  className="font-poppins-medium text-brand-black text-xs"
-                                >
-                                  {cat.categoryName}
-                                </Text>
-                                <Text className="font-poppins text-brand-muted text-[11px] ml-2">
-                                  {cat.percentage}%
+                    <>
+                      <DonutChart
+                        slices={donutSlices}
+                        totalCents={totalCategoryCents}
+                        isExpense={categoryType === 'EXPENSE'}
+                        selectedId={selectedCategoryId}
+                        onSelect={setSelectedCategoryId}
+                      />
+
+                      <View className="gap-4">
+                        {categories.map((cat, idx) => {
+                          const shade =
+                            MONOCHROME_SHADES[
+                              Math.min(idx, MONOCHROME_SHADES.length - 1)
+                            ];
+                          const barWidthPercent = Math.max(
+                            4,
+                            Math.min(100, cat.percentage)
+                          );
+                          const isSelected =
+                            selectedCategoryId === cat.categoryId;
+                          return (
+                            <Pressable
+                              key={cat.categoryId}
+                              onPress={() =>
+                                setSelectedCategoryId(
+                                  isSelected ? null : cat.categoryId
+                                )
+                              }
+                              className={
+                                isSelected
+                                  ? 'rounded-xl bg-brand-surface border border-brand-border p-2.5 -mx-2.5'
+                                  : ''
+                              }
+                            >
+                              <View className="flex-row items-center justify-between mb-1.5">
+                                <View className="flex-row items-center flex-1 pr-3">
+                                  <Text
+                                    numberOfLines={1}
+                                    className="font-poppins-medium text-brand-black text-xs"
+                                  >
+                                    {cat.categoryName}
+                                  </Text>
+                                  <Text className="font-poppins text-brand-muted text-[11px] ml-2">
+                                    {cat.percentage}%
+                                  </Text>
+                                </View>
+                                <Text className="font-poppins-semibold text-brand-black text-xs">
+                                  {categoryType === 'EXPENSE'
+                                    ? formatCurrency(-cat.amountCents)
+                                    : formatCurrency(cat.amountCents)}
                                 </Text>
                               </View>
-                              <Text className="font-poppins-semibold text-brand-black text-xs">
-                                {categoryType === 'EXPENSE'
-                                  ? formatCurrency(-cat.amountCents)
-                                  : formatCurrency(cat.amountCents)}
-                              </Text>
-                            </View>
-                            <AnimatedProgressBar
-                              percent={barWidthPercent}
-                              trackHeight={10}
-                              trackColor="#F5F5F5"
-                              fillColor={shade}
-                            />
-                          </View>
-                        );
-                      })}
-                    </View>
+                              <AnimatedProgressBar
+                                percent={barWidthPercent}
+                                trackHeight={10}
+                                trackColor="#F5F5F5"
+                                fillColor={shade}
+                              />
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </>
                   )}
 
                   {categoryType === 'EXPENSE' ? (

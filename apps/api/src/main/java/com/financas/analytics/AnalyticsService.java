@@ -23,8 +23,10 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -238,10 +240,83 @@ public class AnalyticsService {
             TransactionType type) {
 
         DateRange range = resolveDateRange(period, year, month);
+        DateRange previousRange = resolvePreviousDateRange(period, year, month);
         TransactionType effectiveType = type != null ? type : TransactionType.EXPENSE;
 
+        Map<Long, Long> totalsByCategory = aggregateByCategory(userId, range, effectiveType);
+        Map<Long, Long> previousTotalsByCategory = aggregateByCategory(userId, previousRange, effectiveType);
+
+        long totalAmountCents = totalsByCategory.values().stream().mapToLong(Long::longValue).sum();
+        long previousTotalAmountCents = previousTotalsByCategory.values().stream().mapToLong(Long::longValue).sum();
+        long deltaAmountCents = Math.subtractExact(totalAmountCents, previousTotalAmountCents);
+        Integer deltaPercentage = calculateDeltaPercent(totalAmountCents, previousTotalAmountCents);
+
+        Map<Long, String> categoryNames = categoryRepository.findAllByUserIdOrderByTypeAscNameAsc(userId)
+                .stream()
+                .collect(Collectors.toMap(Category::getId, Category::getName));
+
+        final long grandTotal = totalAmountCents;
+        List<CategoryBreakdownItemResponse> items = totalsByCategory.entrySet().stream()
+                .map(entry -> {
+                    long currentVal = entry.getValue();
+                    long previousVal = previousTotalsByCategory.getOrDefault(entry.getKey(), 0L);
+                    return new CategoryBreakdownItemResponse(
+                            entry.getKey(),
+                            categoryNames.getOrDefault(entry.getKey(), ""),
+                            currentVal,
+                            calculateSharePercent(currentVal, grandTotal),
+                            previousVal,
+                            Math.subtractExact(currentVal, previousVal),
+                            calculateDeltaPercent(currentVal, previousVal)
+                    );
+                })
+                .sorted(Comparator.comparingLong(CategoryBreakdownItemResponse::amountCents).reversed()
+                        .thenComparing(CategoryBreakdownItemResponse::categoryName))
+                .toList();
+
+        Set<Long> allCategoryIds = new HashSet<>(totalsByCategory.keySet());
+        allCategoryIds.addAll(previousTotalsByCategory.keySet());
+
+        List<CategoryBreakdownItemResponse> categoryChanges = allCategoryIds.stream()
+                .map(categoryId -> {
+                    long currentVal = totalsByCategory.getOrDefault(categoryId, 0L);
+                    long previousVal = previousTotalsByCategory.getOrDefault(categoryId, 0L);
+                    return new CategoryBreakdownItemResponse(
+                            categoryId,
+                            categoryNames.getOrDefault(categoryId, ""),
+                            currentVal,
+                            calculateSharePercent(currentVal, grandTotal),
+                            previousVal,
+                            Math.subtractExact(currentVal, previousVal),
+                            calculateDeltaPercent(currentVal, previousVal)
+                    );
+                })
+                .filter(item -> item.deltaAmountCents() != 0L)
+                .sorted(Comparator.comparingLong((CategoryBreakdownItemResponse item) -> Math.abs(item.deltaAmountCents()))
+                        .reversed()
+                        .thenComparing(CategoryBreakdownItemResponse::categoryName))
+                .limit(5)
+                .toList();
+
+        return new CategoryAnalyticsResponse(
+                period,
+                year,
+                period == AnalyticsPeriod.MONTH ? month : null,
+                effectiveType,
+                totalAmountCents,
+                previousTotalAmountCents,
+                deltaAmountCents,
+                deltaPercentage,
+                items,
+                categoryChanges
+        );
+    }
+
+    private Map<Long, Long> aggregateByCategory(
+            Long userId,
+            DateRange range,
+            TransactionType effectiveType) {
         Map<Long, Long> totalsByCategory = new HashMap<>();
-        long totalAmountCents = 0L;
 
         List<Transaction> transactions = transactionRepository.findFiltered(
                 userId,
@@ -253,7 +328,6 @@ public class AnalyticsService {
         );
         for (Transaction tx : transactions) {
             totalsByCategory.merge(tx.getCategoryId(), tx.getAmountCents(), Math::addExact);
-            totalAmountCents = Math.addExact(totalAmountCents, tx.getAmountCents());
         }
 
         // RN03 + RN08: include proportional invoice payment allocations by payment date for EXPENSE
@@ -270,34 +344,30 @@ public class AnalyticsService {
                         allocation.getAmountCents(),
                         Math::addExact
                 );
-                totalAmountCents = Math.addExact(totalAmountCents, allocation.getAmountCents());
             }
         }
 
-        Map<Long, String> categoryNames = categoryRepository.findAllByUserIdOrderByTypeAscNameAsc(userId)
-                .stream()
-                .collect(Collectors.toMap(Category::getId, Category::getName));
+        return totalsByCategory;
+    }
 
-        final long grandTotal = totalAmountCents;
-        List<CategoryBreakdownItemResponse> items = totalsByCategory.entrySet().stream()
-                .map(entry -> new CategoryBreakdownItemResponse(
-                        entry.getKey(),
-                        categoryNames.getOrDefault(entry.getKey(), ""),
-                        entry.getValue(),
-                        calculateSharePercent(entry.getValue(), grandTotal)
-                ))
-                .sorted(Comparator.comparingLong(CategoryBreakdownItemResponse::amountCents).reversed()
-                        .thenComparing(CategoryBreakdownItemResponse::categoryName))
-                .toList();
+    private DateRange resolvePreviousDateRange(AnalyticsPeriod period, int year, Integer month) {
+        if (period == AnalyticsPeriod.MONTH) {
+            YearMonth previousYm = YearMonth.of(year, month).minusMonths(1);
+            return new DateRange(previousYm.atDay(1), previousYm.atEndOfMonth());
+        }
+        int previousYear = year - 1;
+        return new DateRange(LocalDate.of(previousYear, 1, 1), LocalDate.of(previousYear, 12, 31));
+    }
 
-        return new CategoryAnalyticsResponse(
-                period,
-                year,
-                period == AnalyticsPeriod.MONTH ? month : null,
-                effectiveType,
-                totalAmountCents,
-                items
-        );
+    private static Integer calculateDeltaPercent(long currentCents, long previousCents) {
+        if (previousCents <= 0L) {
+            return null;
+        }
+        long diff = Math.subtractExact(currentCents, previousCents);
+        return BigInteger.valueOf(diff)
+                .multiply(BigInteger.valueOf(100))
+                .divide(BigInteger.valueOf(previousCents))
+                .intValueExact();
     }
 
     private int resolveBucketIndex(AnalyticsPeriod period, LocalDate date, int bucketCount) {
