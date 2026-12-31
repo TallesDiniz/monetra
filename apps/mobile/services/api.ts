@@ -7,6 +7,7 @@ import {
   createCategoriesApi,
   createCreditCardsApi,
   createGoalsApi,
+  createInvestmentsApi,
   createTransactionsApi,
 } from '@financas/shared';
 import { getStoredAccessToken } from './session-storage';
@@ -39,6 +40,7 @@ export const transactionsApi = createTransactionsApi(apiClient);
 export const creditCardsApi = createCreditCardsApi(apiClient);
 export const analyticsApi = createAnalyticsApi(apiClient);
 export const goalsApi = createGoalsApi(apiClient);
+export const investmentsApi = createInvestmentsApi(apiClient);
 
 export function warmUpApi(): void {
   void apiClient.get('/api/v1/health').catch(() => {
