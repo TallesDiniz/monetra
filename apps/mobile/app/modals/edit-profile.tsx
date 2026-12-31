@@ -1,38 +1,41 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import {
   ApiError,
   validateProfileForm,
   type ProfileFormErrors,
 } from '@financas/shared';
+import { ModalRouteShell } from '../../components/ModalRouteShell';
 import { useAuth } from '../../contexts/AuthContext';
 import { authApi } from '../../services/api';
 
 export default function EditProfileModalScreen() {
   const router = useRouter();
   const { user, updateProfile } = useAuth();
+  const mountedRef = useRef(true);
 
   const [name, setName] = useState(user?.name ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
+  const [originalName, setOriginalName] = useState(user?.name ?? '');
+  const [originalEmail, setOriginalEmail] = useState(user?.email ?? '');
   const [isLoading, setIsLoading] = useState(true);
   const [fieldErrors, setFieldErrors] = useState<ProfileFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
+    mountedRef.current = true;
     let active = true;
 
     async function loadProfile() {
@@ -44,6 +47,8 @@ export default function EditProfileModalScreen() {
         }
         setName(fresh.name);
         setEmail(fresh.email);
+        setOriginalName(fresh.name);
+        setOriginalEmail(fresh.email);
       } catch {
         // Fallback to cached user in AuthContext
       } finally {
@@ -56,38 +61,52 @@ export default function EditProfileModalScreen() {
     void loadProfile();
     return () => {
       active = false;
+      mountedRef.current = false;
     };
   }, []);
 
   async function handleSubmit() {
     setFormError(null);
-    const errors = validateProfileForm(name, email);
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    const errors = validateProfileForm(trimmedName, trimmedEmail);
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
+      return;
+    }
+
+    // No changes: close cleanly without hanging spinner (B10)
+    if (trimmedName === originalName.trim() && trimmedEmail === originalEmail.trim()) {
+      router.back();
       return;
     }
 
     setIsSubmitting(true);
     try {
       await updateProfile({
-        name: name.trim(),
-        email: email.trim(),
+        name: trimmedName,
+        email: trimmedEmail,
       });
-      router.back();
+      if (mountedRef.current) {
+        router.back();
+      }
     } catch (err) {
-      setFormError(
-        err instanceof ApiError
-          ? err.message
-          : 'Não foi possível atualizar o perfil.'
-      );
+      if (mountedRef.current) {
+        setFormError(
+          err instanceof ApiError
+            ? err.message
+            : 'Não foi possível atualizar o perfil.'
+        );
+      }
     } finally {
-      setIsSubmitting(false);
+      if (mountedRef.current) {
+        setIsSubmitting(false);
+      }
     }
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, minHeight: 0 }} className="flex-1 min-h-0 bg-brand-black">
-      <StatusBar style="light" />
+    <ModalRouteShell>
       <KeyboardAvoidingView
         style={{ flex: 1, minHeight: 0 }}
         className="flex-1 min-h-0 bg-brand-black"
@@ -123,8 +142,8 @@ export default function EditProfileModalScreen() {
               contentContainerStyle={{ paddingBottom: 48 }}
             >
               {formError ? (
-                <View className="mb-4 rounded-2xl bg-neutral-200 border border-neutral-400 px-4 py-3">
-                  <Text className="font-poppins-medium text-brand-black text-xs">
+                <View className="mb-4 rounded-2xl bg-red-50 border border-red-200 px-4 py-3">
+                  <Text className="font-poppins-medium text-red-600 text-xs">
                     {formError}
                   </Text>
                 </View>
@@ -140,12 +159,14 @@ export default function EditProfileModalScreen() {
                     setName(text);
                     setFieldErrors((prev) => ({ ...prev, name: undefined }));
                   }}
+                  onSubmitEditing={() => void handleSubmit()}
+                  returnKeyType="done"
                   placeholder="Seu nome"
                   placeholderTextColor="#737373"
                   className="bg-white border border-brand-border rounded-2xl px-4 py-3.5 font-poppins text-brand-black text-sm"
                 />
                 {fieldErrors.name ? (
-                  <Text className="font-poppins text-brand-black text-xs mt-1.5">
+                  <Text className="font-poppins text-red-600 text-xs mt-1.5">
                     {fieldErrors.name}
                   </Text>
                 ) : null}
@@ -161,6 +182,8 @@ export default function EditProfileModalScreen() {
                     setEmail(text);
                     setFieldErrors((prev) => ({ ...prev, email: undefined }));
                   }}
+                  onSubmitEditing={() => void handleSubmit()}
+                  returnKeyType="done"
                   placeholder="voce@exemplo.com"
                   placeholderTextColor="#737373"
                   autoCapitalize="none"
@@ -168,7 +191,7 @@ export default function EditProfileModalScreen() {
                   className="bg-white border border-brand-border rounded-2xl px-4 py-3.5 font-poppins text-brand-black text-sm"
                 />
                 {fieldErrors.email ? (
-                  <Text className="font-poppins text-brand-black text-xs mt-1.5">
+                  <Text className="font-poppins text-red-600 text-xs mt-1.5">
                     {fieldErrors.email}
                   </Text>
                 ) : null}
@@ -191,6 +214,6 @@ export default function EditProfileModalScreen() {
           )}
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </ModalRouteShell>
   );
 }

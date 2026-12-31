@@ -18,6 +18,7 @@ import {
   validateChangePasswordForm,
   type ChangePasswordFormErrors,
 } from '@financas/shared';
+import { ModalRouteShell } from '../../components/ModalRouteShell';
 import { useAuth } from '../../contexts/AuthContext';
 
 export default function ChangePasswordModalScreen() {
@@ -71,8 +72,7 @@ export default function ChangePasswordModalScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, minHeight: 0 }} className="flex-1 min-h-0 bg-brand-black">
-      <StatusBar style="light" />
+    <ModalRouteShell>
       <KeyboardAvoidingView
         style={{ flex: 1, minHeight: 0 }}
         className="flex-1 min-h-0 bg-brand-black"
@@ -108,8 +108,8 @@ export default function ChangePasswordModalScreen() {
             contentContainerStyle={{ paddingBottom: 48 }}
           >
             {formError ? (
-              <View className="mb-4 rounded-2xl bg-neutral-200 border border-neutral-400 px-4 py-3">
-                <Text className="font-poppins-medium text-brand-black text-xs">
+              <View className="mb-4 rounded-2xl bg-red-50 border border-red-200 px-4 py-3">
+                <Text className="font-poppins-medium text-red-600 text-xs">
                   {formError}
                 </Text>
               </View>
@@ -142,7 +142,7 @@ export default function ChangePasswordModalScreen() {
                 className="bg-white border border-brand-border rounded-2xl px-4 py-3.5 font-poppins text-brand-black text-sm"
               />
               {fieldErrors.currentPassword ? (
-                <Text className="font-poppins text-brand-black text-xs mt-1.5">
+                <Text className="font-poppins text-red-600 text-xs mt-1.5">
                   {fieldErrors.currentPassword}
                 </Text>
               ) : null}
@@ -167,7 +167,7 @@ export default function ChangePasswordModalScreen() {
                 className="bg-white border border-brand-border rounded-2xl px-4 py-3.5 font-poppins text-brand-black text-sm"
               />
               {fieldErrors.newPassword ? (
-                <Text className="font-poppins text-brand-black text-xs mt-1.5">
+                <Text className="font-poppins text-red-600 text-xs mt-1.5">
                   {fieldErrors.newPassword}
                 </Text>
               ) : null}
@@ -186,13 +186,15 @@ export default function ChangePasswordModalScreen() {
                     confirmNewPassword: undefined,
                   }));
                 }}
+                onSubmitEditing={() => void handleSubmit()}
+                returnKeyType="done"
                 secureTextEntry
                 placeholder="Repita a nova senha"
                 placeholderTextColor="#737373"
                 className="bg-white border border-brand-border rounded-2xl px-4 py-3.5 font-poppins text-brand-black text-sm"
               />
               {fieldErrors.confirmNewPassword ? (
-                <Text className="font-poppins text-brand-black text-xs mt-1.5">
+                <Text className="font-poppins text-red-600 text-xs mt-1.5">
                   {fieldErrors.confirmNewPassword}
                 </Text>
               ) : null}
@@ -214,6 +216,6 @@ export default function ChangePasswordModalScreen() {
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </ModalRouteShell>
   );
 }

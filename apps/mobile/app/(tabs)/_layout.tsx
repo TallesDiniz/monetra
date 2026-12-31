@@ -52,7 +52,7 @@ export default function TabsLayout() {
         tabBarItemStyle: {
           height: 54,
           paddingVertical: 0,
-          paddingHorizontal: 2,
+          paddingHorizontal: 0,
           justifyContent: 'center',
         },
         tabBarIconStyle: {
@@ -61,8 +61,8 @@ export default function TabsLayout() {
         },
         tabBarLabelStyle: {
           fontFamily: 'Poppins_500Medium',
-          fontSize: 11,
-          lineHeight: 15,
+          fontSize: 10,
+          lineHeight: 14,
           paddingBottom: 1,
         },
       }}

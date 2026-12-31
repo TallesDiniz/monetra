@@ -21,6 +21,7 @@ import {
   type TransactionType,
 } from '@financas/shared';
 import { TransactionRow } from '../../components/TransactionRow';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { analyticsApi, transactionsApi } from '../../services/api';
 import { emitDataChanged, useDataRefresh } from '../../services/data-events';
 
@@ -28,6 +29,7 @@ type TypeFilter = 'ALL' | TransactionType;
 
 export default function TransactionsScreen() {
   const router = useRouter();
+  const { isDesktop } = useResponsiveLayout();
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
@@ -165,13 +167,15 @@ export default function TransactionsScreen() {
             <Text className="font-poppins-bold text-white text-2xl">
               Transações
             </Text>
-            <Link href="/modals/new-transaction" asChild>
-              <Pressable className="bg-white rounded-full px-4 py-2 active:opacity-80">
-                <Text className="font-poppins-semibold text-brand-black text-xs">
-                  + Nova
-                </Text>
-              </Pressable>
-            </Link>
+            {!isDesktop ? (
+              <Link href="/modals/new-transaction" asChild>
+                <Pressable className="bg-white rounded-full px-4 py-2 active:opacity-80">
+                  <Text className="font-poppins-semibold text-brand-black text-xs">
+                    + Nova
+                  </Text>
+                </Pressable>
+              </Link>
+            ) : null}
           </View>
 
           <View className="flex-row items-center justify-between mt-5">
@@ -216,6 +220,18 @@ export default function TransactionsScreen() {
         </View>
 
         <View className="flex-1 min-h-0 bg-brand-surface rounded-t-[32px] px-6 pt-6 overflow-hidden">
+          <View
+            style={{
+              flex: 1,
+              minHeight: 0,
+              width: '100%',
+              maxWidth: isDesktop ? 1120 : undefined,
+              alignSelf: 'center',
+              flexDirection: isDesktop ? 'row' : 'column',
+              gap: isDesktop ? 24 : 0,
+            }}
+          >
+          <View style={isDesktop ? { width: 300 } : undefined}>
           <View className="flex-row bg-white rounded-full p-1 border border-brand-border mb-5">
             {(
               [
@@ -249,7 +265,41 @@ export default function TransactionsScreen() {
             })}
           </View>
 
-          {isLoading ? (
+          {isDesktop ? (
+            <View className="bg-brand-card rounded-2xl p-5 border border-brand-border gap-3">
+              <Text className="font-poppins-semibold text-brand-black text-sm">
+                Resumo de {formatMonthYearPtBr(year, month)}
+              </Text>
+              <View className="flex-row items-center justify-between">
+                <Text className="font-poppins text-brand-muted text-xs">
+                  Receitas
+                </Text>
+                <Text className="font-poppins-semibold text-brand-black text-xs">
+                  {formatCurrency(totalIncomeCents)}
+                </Text>
+              </View>
+              <View className="flex-row items-center justify-between">
+                <Text className="font-poppins text-brand-muted text-xs">
+                  Despesas
+                </Text>
+                <Text className="font-poppins-semibold text-brand-black text-xs">
+                  {formatCurrency(-totalExpenseCents)}
+                </Text>
+              </View>
+              <View className="pt-2 border-t border-brand-border flex-row items-center justify-between">
+                <Text className="font-poppins-medium text-brand-black text-xs">
+                  Saldo do mês
+                </Text>
+                <Text className="font-poppins-bold text-brand-black text-sm">
+                  {formatCurrency(totalIncomeCents - totalExpenseCents)}
+                </Text>
+              </View>
+            </View>
+          ) : null}
+          </View>
+
+          <View style={{ flex: 1, minHeight: 0 }}>
+          {isLoading && transactions.length === 0 ? (
             <View className="flex-1 items-center justify-center">
               <ActivityIndicator size="large" color="#0A0A0A" />
             </View>
@@ -269,12 +319,12 @@ export default function TransactionsScreen() {
             </View>
           ) : (
             <FlatList
-              style={{ flex: 1, minHeight: 0 }}
+              style={{ flex: 1, minHeight: 0, opacity: isLoading ? 0.55 : 1 }}
               className="flex-1 min-h-0"
               data={transactions}
               keyExtractor={(item) => String(item.id)}
               ItemSeparatorComponent={() => <View className="h-3" />}
-              contentContainerStyle={{ paddingBottom: 120 }}
+              contentContainerStyle={{ paddingBottom: isDesktop ? 40 : 120 }}
               refreshControl={
                 <RefreshControl
                   refreshing={isRefreshing}
@@ -317,8 +367,9 @@ export default function TransactionsScreen() {
                     Nenhuma transação encontrada
                   </Text>
                   <Text className="font-poppins text-brand-muted text-xs text-center mt-1">
-                    Toque em "+ Nova" para registrar sua primeira receita ou
-                    despesa neste mês.
+                    {isDesktop
+                      ? 'Clique em "Nova transação" na barra lateral para registrar sua primeira receita ou despesa neste mês.'
+                      : 'Toque em "+ Nova" para registrar sua primeira receita ou despesa neste mês.'}
                   </Text>
                 </View>
               }
@@ -333,6 +384,8 @@ export default function TransactionsScreen() {
               )}
             />
           )}
+          </View>
+          </View>
         </View>
       </View>
 
@@ -366,7 +419,7 @@ export default function TransactionsScreen() {
               </Text>
 
               {deleteError ? (
-                <Text className="font-poppins text-brand-black text-xs mb-4">
+                <Text className="font-poppins text-red-600 text-xs mb-4">
                   {deleteError}
                 </Text>
               ) : null}

@@ -113,6 +113,17 @@ class AccountIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2));
 
+        // Unarchive restores the account to active list
+        mockMvc.perform(post("/api/v1/accounts/{id}/unarchive", created.id())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(userA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.archived").value(false));
+
+        mockMvc.perform(get("/api/v1/accounts")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(userA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+
         // Delete account with no movements
         mockMvc.perform(delete("/api/v1/accounts/{id}", created.id())
                         .header(HttpHeaders.AUTHORIZATION, bearer(userA)))

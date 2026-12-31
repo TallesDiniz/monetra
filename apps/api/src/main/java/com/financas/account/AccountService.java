@@ -77,6 +77,17 @@ public class AccountService {
     }
 
     @Transactional
+    public AccountResponse unarchive(Long userId, Long accountId) {
+        Account account = getOwnedAccount(userId, accountId);
+        if (account.getArchivedAt() == null) {
+            throw new BusinessException("Esta conta já está ativa.");
+        }
+        account.setArchivedAt(null);
+        Account saved = accountRepository.save(account);
+        return toResponse(userId, saved);
+    }
+
+    @Transactional
     public void delete(Long userId, Long accountId) {
         Account account = getOwnedAccount(userId, accountId);
         boolean hasMovements = movementPorts.stream()

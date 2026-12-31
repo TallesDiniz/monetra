@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   RefreshControl,
   SafeAreaView,
@@ -306,11 +307,16 @@ export default function AnalyticsScreen() {
                 <Ionicons name="chevron-back" size={18} color="#0A0A0A" />
               </Pressable>
 
-              <Text className="font-poppins-semibold text-brand-black text-base">
-                {period === 'MONTH'
-                  ? formatMonthYearPtBr(year, month)
-                  : String(year)}
-              </Text>
+              <View className="flex-row items-center gap-2">
+                <Text className="font-poppins-semibold text-brand-black text-base">
+                  {period === 'MONTH'
+                    ? formatMonthYearPtBr(year, month)
+                    : String(year)}
+                </Text>
+                {isLoading && balance ? (
+                  <ActivityIndicator size="small" color="#0A0A0A" />
+                ) : null}
+              </View>
 
               <Pressable
                 onPress={handleNextPeriod}
@@ -321,8 +327,8 @@ export default function AnalyticsScreen() {
             </View>
 
             {error ? (
-              <View className="mb-4 rounded-2xl bg-neutral-200 border border-neutral-400 px-4 py-3">
-                <Text className="font-poppins-medium text-brand-black text-xs">
+              <View className="mb-4 rounded-2xl bg-red-50 border border-red-200 px-4 py-3">
+                <Text className="font-poppins-medium text-red-600 text-xs">
                   {error}
                 </Text>
               </View>
@@ -335,11 +341,12 @@ export default function AnalyticsScreen() {
               </View>
             ) : (
               <FadeInView
-                style={
+                style={[
                   isDesktop
                     ? { flexDirection: 'row', gap: 24, alignItems: 'flex-start' }
-                    : undefined
-                }
+                    : undefined,
+                  isLoading && balance ? { opacity: 0.55 } : undefined,
+                ]}
               >
                 {/* Monochrome Balance Bar Chart */}
                 <View
@@ -449,7 +456,9 @@ export default function AnalyticsScreen() {
                         </View>
                       ) : (
                         <Text className="font-poppins text-brand-muted text-[11px] mt-3">
-                          Toque em uma barra para ver os valores detalhados.
+                          {isDesktop
+                            ? 'Clique em uma barra para ver os valores detalhados.'
+                            : 'Toque em uma barra para ver os valores detalhados.'}
                         </Text>
                       )}
                     </>

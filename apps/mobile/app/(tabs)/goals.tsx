@@ -739,9 +739,11 @@ export default function GoalsScreen() {
               </Text>
 
               {goalModalError ? (
-                <Text className="font-poppins text-brand-black text-xs mb-3">
-                  {goalModalError}
-                </Text>
+                <View className="mb-3 rounded-xl bg-red-50 border border-red-200 px-3 py-2">
+                  <Text className="font-poppins-medium text-red-600 text-xs">
+                    {goalModalError}
+                  </Text>
+                </View>
               ) : null}
 
               <View className="gap-3">
@@ -793,6 +795,8 @@ export default function GoalsScreen() {
                   <TextInput
                     value={goalTitle}
                     onChangeText={setGoalTitle}
+                    onSubmitEditing={() => void handleSaveGoal()}
+                    returnKeyType="done"
                     placeholder={
                       goalType === 'FINANCIAL'
                         ? 'Ex.: Reserva de emergência'
@@ -810,6 +814,8 @@ export default function GoalsScreen() {
                   <TextInput
                     value={goalDescription}
                     onChangeText={setGoalDescription}
+                    onSubmitEditing={() => void handleSaveGoal()}
+                    returnKeyType="done"
                     placeholder="Detalhes da meta..."
                     placeholderTextColor="#9CA3AF"
                     className="bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins text-brand-black text-sm"

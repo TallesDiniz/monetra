@@ -19,7 +19,10 @@ import {
   formatCurrency,
   type AccountResponse,
 } from '@financas/shared';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { ModalRouteShell } from '../../components/ModalRouteShell';
 import { accountsApi } from '../../services/api';
+import { emitDataChanged } from '../../services/data-events';
 
 export default function MyAccountsModalScreen() {
   const router = useRouter();
@@ -38,6 +41,10 @@ export default function MyAccountsModalScreen() {
   const [initialBalanceCents, setInitialBalanceCents] = useState(0);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+
+  // Archive confirmation state (B4)
+  const [archiveTarget, setArchiveTarget] = useState<AccountResponse | null>(null);
+  const [isArchiving, setIsArchiving] = useState(false);
 
   const fetchAccounts = useCallback(
     async (refreshing = false) => {
@@ -103,6 +110,7 @@ export default function MyAccountsModalScreen() {
         });
       }
       setFormOpen(false);
+      emitDataChanged();
       await fetchAccounts(false);
     } catch (err) {
       setFormError(
@@ -115,16 +123,40 @@ export default function MyAccountsModalScreen() {
     }
   }
 
-  async function handleArchive(account: AccountResponse) {
+  async function handleConfirmArchive() {
+    if (!archiveTarget) {
+      return;
+    }
+    setIsArchiving(true);
     setError(null);
     try {
-      await accountsApi.archive(account.id);
+      await accountsApi.archive(archiveTarget.id);
+      setArchiveTarget(null);
+      emitDataChanged();
       await fetchAccounts(false);
     } catch (err) {
       setError(
         err instanceof ApiError
           ? err.message
           : 'Não foi possível arquivar a conta.'
+      );
+      setArchiveTarget(null);
+    } finally {
+      setIsArchiving(false);
+    }
+  }
+
+  async function handleUnarchive(account: AccountResponse) {
+    setError(null);
+    try {
+      await accountsApi.unarchive(account.id);
+      emitDataChanged();
+      await fetchAccounts(false);
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : 'Não foi possível reativar a conta.'
       );
     }
   }
@@ -134,8 +166,7 @@ export default function MyAccountsModalScreen() {
     .reduce((sum, acc) => sum + acc.currentBalanceCents, 0);
 
   return (
-    <SafeAreaView style={{ flex: 1, minHeight: 0 }} className="flex-1 min-h-0 bg-brand-black">
-      <StatusBar style="light" />
+    <ModalRouteShell escapeEnabled={!formOpen && archiveTarget === null}>
       <View style={{ flex: 1, minHeight: 0 }} className="flex-1 min-h-0 bg-brand-black">
         <View className="px-6 pt-6 pb-6 bg-brand-black">
           <View className="flex-row items-center justify-between">
@@ -189,8 +220,8 @@ export default function MyAccountsModalScreen() {
           </View>
 
           {error ? (
-            <View className="mb-4 rounded-2xl bg-neutral-200 border border-neutral-400 px-4 py-3">
-              <Text className="font-poppins-medium text-brand-black text-xs">
+            <View className="mb-4 rounded-2xl bg-red-50 border border-red-200 px-4 py-3">
+              <Text className="font-poppins-medium text-red-600 text-xs">
                 {error}
               </Text>
             </View>
@@ -250,7 +281,8 @@ export default function MyAccountsModalScreen() {
                       </Pressable>
                       {!acc.archived ? (
                         <Pressable
-                          onPress={() => void handleArchive(acc)}
+                          onPress={() => setArchiveTarget(acc)}
+                          accessibilityLabel="Arquivar conta"
                           className="w-9 h-9 rounded-full bg-brand-surface border border-brand-border items-center justify-center active:opacity-80"
                         >
                           <Ionicons
@@ -259,7 +291,17 @@ export default function MyAccountsModalScreen() {
                             color="#0A0A0A"
                           />
                         </Pressable>
-                      ) : null}
+                      ) : (
+                        <Pressable
+                          onPress={() => void handleUnarchive(acc)}
+                          accessibilityLabel="Reativar conta"
+                          className="px-3 h-9 rounded-full bg-brand-black items-center justify-center active:opacity-80"
+                        >
+                          <Text className="font-poppins-semibold text-white text-[11px]">
+                            Reativar
+                          </Text>
+                        </Pressable>
+                      )}
                     </View>
                   </View>
                 </View>
@@ -276,14 +318,14 @@ export default function MyAccountsModalScreen() {
         onRequestClose={() => setFormOpen(false)}
       >
         <View className="flex-1 bg-black/60 items-center justify-center px-6">
-          <View className="w-full bg-white rounded-3xl p-6">
+          <View className="w-full max-w-md bg-white rounded-3xl p-6">
             <Text className="font-poppins-bold text-brand-black text-lg mb-4">
               {editingAccount ? 'Renomear conta' : 'Nova conta'}
             </Text>
 
             {formError ? (
-              <View className="mb-3 rounded-xl bg-neutral-200 border border-neutral-400 px-3 py-2">
-                <Text className="font-poppins-medium text-brand-black text-xs">
+              <View className="mb-3 rounded-xl bg-red-50 border border-red-200 px-3 py-2">
+                <Text className="font-poppins-medium text-red-600 text-xs">
                   {formError}
                 </Text>
               </View>
@@ -295,6 +337,8 @@ export default function MyAccountsModalScreen() {
             <TextInput
               value={accountName}
               onChangeText={setAccountName}
+              onSubmitEditing={() => void handleSave()}
+              returnKeyType="done"
               placeholder="Ex.: Nubank, Carteira, Itaú"
               placeholderTextColor="#737373"
               className="bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins text-brand-black text-sm mb-4"
@@ -310,6 +354,8 @@ export default function MyAccountsModalScreen() {
                   onChangeText={(text) =>
                     setInitialBalanceCents(extractDigitsToCents(text))
                   }
+                  onSubmitEditing={() => void handleSave()}
+                  returnKeyType="done"
                   keyboardType="numeric"
                   className="bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins-semibold text-brand-black text-base mb-5"
                 />
@@ -342,6 +388,20 @@ export default function MyAccountsModalScreen() {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+
+      <ConfirmDialog
+        visible={archiveTarget !== null}
+        title="Arquivar conta?"
+        message={
+          archiveTarget
+            ? `A conta "${archiveTarget.name}" deixará de aparecer nos novos lançamentos, mas todo o histórico será preservado. Você poderá reativá-la quando quiser.`
+            : ''
+        }
+        confirmLabel="Arquivar"
+        isLoading={isArchiving}
+        onConfirm={() => void handleConfirmArchive()}
+        onCancel={() => setArchiveTarget(null)}
+      />
+    </ModalRouteShell>
   );
 }

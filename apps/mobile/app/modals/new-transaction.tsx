@@ -27,6 +27,7 @@ import {
 } from '@financas/shared';
 import { CategorySelectorCard } from '../../components/CategorySelectorCard';
 import { DateField } from '../../components/DateField';
+import { ModalRouteShell } from '../../components/ModalRouteShell';
 import {
   accountsApi,
   creditCardsApi,
@@ -298,8 +299,7 @@ export default function NewTransactionModalScreen() {
     cards.find((card) => card.id === creditCardId)?.name ?? null;
 
   return (
-    <SafeAreaView style={{ flex: 1, minHeight: 0 }} className="flex-1 min-h-0 bg-brand-black">
-      <StatusBar style="light" />
+    <ModalRouteShell maxWidth={600} escapeEnabled={limitWarningMessage === null}>
       <KeyboardAvoidingView
         style={{ flex: 1, minHeight: 0 }}
         className="flex-1 min-h-0 bg-brand-black"
@@ -382,8 +382,8 @@ export default function NewTransactionModalScreen() {
             >
               <View className="w-full max-w-lg self-center gap-5">
                 {formError ? (
-                  <View className="rounded-2xl bg-neutral-200 border border-neutral-400 px-4 py-3">
-                    <Text className="font-poppins-medium text-brand-black text-xs">
+                  <View className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3">
+                    <Text className="font-poppins-medium text-red-600 text-xs">
                       {formError}
                     </Text>
                   </View>
@@ -443,7 +443,7 @@ export default function NewTransactionModalScreen() {
                     className="font-poppins-bold text-brand-black text-3xl py-1"
                   />
                   {fieldErrors.amountCents ? (
-                    <Text className="font-poppins text-neutral-700 text-xs mt-1">
+                    <Text className="font-poppins text-red-600 text-xs mt-1">
                       {fieldErrors.amountCents}
                     </Text>
                   ) : null}
@@ -457,13 +457,19 @@ export default function NewTransactionModalScreen() {
                     <TextInput
                       value={description}
                       onChangeText={setDescription}
-                      placeholder="Ex.: Supermercado, Notebook..."
+                      onSubmitEditing={() => void handleSubmit()}
+                      returnKeyType="done"
+                      placeholder={
+                        type === 'INCOME'
+                          ? 'Ex.: Salário, Freelance, Dividendos...'
+                          : 'Ex.: Supermercado, Notebook...'
+                      }
                       placeholderTextColor="#9CA3AF"
                       editable={!isSubmitting}
                       className="bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins text-brand-black text-sm"
                     />
                     {fieldErrors.description ? (
-                      <Text className="font-poppins text-neutral-700 text-xs mt-1.5">
+                      <Text className="font-poppins text-red-600 text-xs mt-1.5">
                         {fieldErrors.description}
                       </Text>
                     ) : null}
@@ -688,6 +694,6 @@ export default function NewTransactionModalScreen() {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </ModalRouteShell>
   );
 }
