@@ -305,7 +305,9 @@ export default function GoalsScreen() {
   );
   const overallPercent =
     totalTargetCents > 0
-      ? Math.min(100, Math.round((totalCurrentCents / totalTargetCents) * 100))
+      ? totalCurrentCents >= totalTargetCents
+        ? 100
+        : Math.min(99, Math.round((totalCurrentCents / totalTargetCents) * 100))
       : 0;
 
   return (

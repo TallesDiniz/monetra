@@ -18,6 +18,8 @@ import {
   INVESTMENT_CLASSES,
   extractDigitsToCents,
   formatCurrency,
+  formatPercentPtBr,
+  formatRatePtBr,
   getTodayIsoDate,
   isValidIsoDate,
   type InvestmentClass,
@@ -34,6 +36,7 @@ import { DateField } from '../../components/DateField';
 import { DonutChart } from '../../components/DonutChart';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { investmentsApi } from '../../services/api';
+import { emitDataChanged, useDataRefresh } from '../../services/data-events';
 
 const MONOCHROME_SHADES = [
   '#0A0A0A',
@@ -112,6 +115,10 @@ export default function InvestmentsScreen() {
     }, [fetchSummary])
   );
 
+  useDataRefresh(() => {
+    void fetchSummary(false);
+  });
+
   function openCreateAssetModal() {
     setEditingAsset(null);
     setName('');
@@ -127,15 +134,17 @@ export default function InvestmentsScreen() {
   }
 
   function openEditAssetModal(asset: InvestmentResponse) {
-    setEditingAsset(asset);
-    setName(asset.name);
-    setTicker(asset.ticker ?? '');
-    setAssetClass(asset.assetClass);
-    setInstitution(asset.institution ?? '');
-    setInvestedCents(asset.investedAmountCents);
-    setCurrentCents(asset.currentValueCents);
-    setCdiPercentText(asset.cdiPercentage ? String(asset.cdiPercentage) : '');
-    setNotes(asset.notes ?? '');
+    const latest =
+      summary?.investments.find((item) => item.id === asset.id) ?? asset;
+    setEditingAsset(latest);
+    setName(latest.name);
+    setTicker(latest.ticker ?? '');
+    setAssetClass(latest.assetClass);
+    setInstitution(latest.institution ?? '');
+    setInvestedCents(latest.investedAmountCents);
+    setCurrentCents(latest.currentValueCents);
+    setCdiPercentText(latest.cdiPercentage ? String(latest.cdiPercentage) : '');
+    setNotes(latest.notes ?? '');
     setAssetModalError(null);
     setAssetModalOpen(true);
   }
@@ -178,6 +187,7 @@ export default function InvestmentsScreen() {
       }
       setAssetModalOpen(false);
       await fetchSummary(false);
+      emitDataChanged();
     } catch (err) {
       setAssetModalError(
         err instanceof ApiError
@@ -194,6 +204,7 @@ export default function InvestmentsScreen() {
     try {
       await investmentsApi.delete(asset.id);
       await fetchSummary(false);
+      emitDataChanged();
     } catch (err) {
       setScreenError(
         err instanceof ApiError
@@ -219,14 +230,25 @@ export default function InvestmentsScreen() {
 
     setIsSavingMovement(true);
     try {
-      await investmentsApi.registerMovement(movementAsset.id, {
+      const updated = await investmentsApi.registerMovement(movementAsset.id, {
         type: movementType,
         amountCents: movementAmountCents,
         movementDate,
         note: movementNote.trim() || null,
       });
-      setMovementAsset(null);
+      setSummary((prev) =>
+        prev
+          ? {
+              ...prev,
+              investments: prev.investments.map((item) =>
+                item.id === updated.id ? updated : item
+              ),
+            }
+          : prev
+      );
       await fetchSummary(false);
+      setMovementAsset(null);
+      emitDataChanged();
     } catch (err) {
       setMovementError(
         err instanceof ApiError
@@ -331,7 +353,7 @@ export default function InvestmentsScreen() {
                 {totalProfitLossCents > 0 ? '+ ' : ''}
                 {formatCurrency(totalProfitLossCents)}
                 {totalProfitLossPercent !== null
-                  ? ` (${totalProfitLossPercent > 0 ? '+' : ''}${totalProfitLossPercent}%)`
+                  ? ` (${formatPercentPtBr(totalProfitLossPercent, { signed: true, decimals: 2 })})`
                   : ''}
               </Text>
             </View>
@@ -345,12 +367,13 @@ export default function InvestmentsScreen() {
               <View className="bg-neutral-900 border border-neutral-800 rounded-full px-3 py-1">
                 <Text className="font-poppins-medium text-neutral-300 text-[11px]">
                   {rates.selicAnnualPercent
-                    ? `Selic ${rates.selicAnnualPercent}%`
+                    ? `Selic ${formatRatePtBr(rates.selicAnnualPercent)}%`
                     : ''}
                   {rates.selicAnnualPercent && rates.cdiAnnualPercent ? ' · ' : ''}
                   {rates.cdiAnnualPercent
-                    ? `CDI ${rates.cdiAnnualPercent}% a.a.`
+                    ? `CDI ${formatRatePtBr(rates.cdiAnnualPercent)}% a.a.`
                     : ''}
+                  {rates.referenceDate ? ` · BCB ${rates.referenceDate}` : ''}
                 </Text>
               </View>
             ) : null}
@@ -569,7 +592,7 @@ export default function InvestmentsScreen() {
                               {inv.profitLossCents > 0 ? '+ ' : ''}
                               {formatCurrency(inv.profitLossCents)}
                               {inv.profitLossPercent !== null
-                                ? ` (${inv.profitLossPercent > 0 ? '+' : ''}${inv.profitLossPercent}%)`
+                                ? ` (${formatPercentPtBr(inv.profitLossPercent, { signed: true, decimals: 2 })})`
                                 : ''}
                             </Text>
                           </View>
@@ -711,9 +734,19 @@ export default function InvestmentsScreen() {
                       onChangeText={(txt) =>
                         setInvestedCents(extractDigitsToCents(txt))
                       }
+                      editable={!editingAsset || editingAsset.movementCount === 0}
                       keyboardType="number-pad"
-                      className="bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins-semibold text-brand-black text-sm"
+                      className={
+                        editingAsset && editingAsset.movementCount > 0
+                          ? 'bg-neutral-100 border border-brand-border rounded-2xl px-4 py-3 font-poppins-semibold text-brand-muted text-sm'
+                          : 'bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins-semibold text-brand-black text-sm'
+                      }
                     />
+                    {editingAsset && editingAsset.movementCount > 0 ? (
+                      <Text className="font-poppins text-brand-muted text-[10px] mt-1">
+                        Atualizado via aportes e resgates
+                      </Text>
+                    ) : null}
                   </View>
 
                   <View className="flex-1">

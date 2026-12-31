@@ -34,6 +34,7 @@ export interface InvestmentResponse {
   profitLossCents: number;
   profitLossPercent: number | null;
   cdiPercentage: number | null;
+  movementCount: number;
   notes: string | null;
   createdAt: string;
   updatedAt: string;
@@ -49,6 +50,7 @@ export interface AssetAllocationItemResponse {
 export interface MarketRatesResponse {
   selicAnnualPercent: string | null;
   cdiAnnualPercent: string | null;
+  referenceDate: string | null;
   source: string;
 }
 

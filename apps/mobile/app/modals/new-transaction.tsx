@@ -32,6 +32,7 @@ import {
   creditCardsApi,
   transactionsApi,
 } from '../../services/api';
+import { emitDataChanged } from '../../services/data-events';
 
 type PaymentMethod = 'ACCOUNT' | 'CARD';
 
@@ -249,6 +250,7 @@ export default function NewTransactionModalScreen() {
               )
             : await creditCardsApi.createPurchase(creditCardId, purchasePayload);
 
+        emitDataChanged();
         if (saved.limitExceededWarning && saved.warningMessage) {
           setLimitWarningMessage(saved.warningMessage);
           return;
@@ -276,6 +278,7 @@ export default function NewTransactionModalScreen() {
         await transactionsApi.create(payload);
       }
 
+      emitDataChanged();
       router.back();
     } catch (err) {
       if (err instanceof ApiError) {

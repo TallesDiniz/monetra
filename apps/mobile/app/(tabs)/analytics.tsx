@@ -29,6 +29,7 @@ import {
 import { DonutChart } from '../../components/DonutChart';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { analyticsApi } from '../../services/api';
+import { useDataRefresh } from '../../services/data-events';
 
 const BAR_MAX_HEIGHT = 128;
 const MONOCHROME_SHADES = [
@@ -108,6 +109,10 @@ export default function AnalyticsScreen() {
       void fetchAnalytics(false);
     }, [fetchAnalytics])
   );
+
+  useDataRefresh(() => {
+    void fetchAnalytics(false);
+  });
 
   function handleChangePeriod(next: AnalyticsPeriod) {
     setPeriod(next);

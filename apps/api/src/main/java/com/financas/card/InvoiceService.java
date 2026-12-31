@@ -6,6 +6,7 @@ import com.financas.category.CategoryType;
 import com.financas.exception.BusinessException;
 import com.financas.exception.ResourceNotFoundException;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
@@ -112,7 +113,12 @@ public class InvoiceService {
 
         long paidCents = paymentLookupPort.getTotalPaidCents(invoice.getId());
         long remainingCents = Math.max(0L, totalCents - paidCents);
-        InvoiceStatus status = InvoiceStatus.calculate(totalCents, paidCents);
+        InvoiceStatus status = InvoiceStatus.calculate(
+                totalCents,
+                paidCents,
+                invoice.getDueDate(),
+                LocalDate.now(clock)
+        );
 
         return new InvoiceDetailResponse(
                 invoice.getId(),
@@ -140,6 +146,7 @@ public class InvoiceService {
                 .stream()
                 .collect(Collectors.toMap(CreditCard::getId, CreditCard::getName));
 
+        LocalDate today = LocalDate.now(clock);
         List<OpenInvoiceSummaryResponse> result = new ArrayList<>();
         for (Invoice invoice : invoices) {
             long totalCents = installmentRepository.sumAmountCentsByInvoiceId(invoice.getId());
@@ -148,7 +155,12 @@ public class InvoiceService {
             }
             long paidCents = paymentLookupPort.getTotalPaidCents(invoice.getId());
             long remainingCents = Math.max(0L, totalCents - paidCents);
-            InvoiceStatus status = InvoiceStatus.calculate(totalCents, paidCents);
+            InvoiceStatus status = InvoiceStatus.calculate(
+                    totalCents,
+                    paidCents,
+                    invoice.getDueDate(),
+                    today
+            );
             if (status == InvoiceStatus.PAID) {
                 continue;
             }

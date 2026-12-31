@@ -48,6 +48,8 @@ export function formatInvoiceStatusPtBr(status: InvoiceStatus): string {
       return 'Paga';
     case 'PARTIAL':
       return 'Parcial';
+    case 'OVERDUE':
+      return 'Vencida';
     case 'OPEN':
     default:
       return 'Aberta';

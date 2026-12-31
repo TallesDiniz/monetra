@@ -1,4 +1,9 @@
-export { formatCurrency, parseCurrencyToCents } from './utils/currency';
+export {
+  formatCurrency,
+  formatPercentPtBr,
+  formatRatePtBr,
+  parseCurrencyToCents,
+} from './utils/currency';
 export {
   brDateToIso,
   formatMonthYearPtBr,

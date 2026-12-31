@@ -1,4 +1,4 @@
-export type InvoiceStatus = 'OPEN' | 'PARTIAL' | 'PAID';
+export type InvoiceStatus = 'OPEN' | 'PARTIAL' | 'PAID' | 'OVERDUE';
 
 export type CreditCardBankCode =
   | 'NUBANK'

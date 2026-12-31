@@ -28,6 +28,7 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { analyticsApi } from '../../services/api';
+import { useDataRefresh } from '../../services/data-events';
 
 function formatYearMonthLabel(yearMonth: string): string {
   if (!/^\d{4}-\d{2}$/.test(yearMonth)) {
@@ -86,6 +87,10 @@ export default function HomeScreen() {
       void fetchSummary(false);
     }, [fetchSummary])
   );
+
+  useDataRefresh(() => {
+    void fetchSummary(false);
+  });
 
   function handlePreviousPeriod() {
     if (period === 'YEAR') {
@@ -181,7 +186,7 @@ export default function HomeScreen() {
 
           <View className="mt-5">
             <AnimatedProgressBar
-              percent={expenseRatioPercent}
+              percent={periodIncomeCents > 0 ? expenseRatioPercent : 0}
               trackHeight={12}
               trackColor="#262626"
               fillColor="#FFFFFF"
@@ -193,7 +198,11 @@ export default function HomeScreen() {
                 className="font-poppins text-neutral-400 text-[11px]"
               />
               <Text className="font-poppins-medium text-neutral-300 text-[11px]">
-                {expenseRatioPercent}% comprometido
+                {periodIncomeCents > 0
+                  ? `${expenseRatioPercent}% comprometido`
+                  : periodExpenseCents > 0
+                    ? '— (sem receitas)'
+                    : '0% comprometido'}
               </Text>
             </View>
           </View>

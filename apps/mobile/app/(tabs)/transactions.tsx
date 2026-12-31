@@ -21,7 +21,8 @@ import {
   type TransactionType,
 } from '@financas/shared';
 import { TransactionRow } from '../../components/TransactionRow';
-import { transactionsApi } from '../../services/api';
+import { analyticsApi, transactionsApi } from '../../services/api';
+import { emitDataChanged, useDataRefresh } from '../../services/data-events';
 
 type TypeFilter = 'ALL' | TransactionType;
 
@@ -33,6 +34,8 @@ export default function TransactionsScreen() {
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('ALL');
 
   const [transactions, setTransactions] = useState<TransactionResponse[]>([]);
+  const [monthIncomeCents, setMonthIncomeCents] = useState(0);
+  const [monthExpenseCents, setMonthExpenseCents] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -51,12 +54,21 @@ export default function TransactionsScreen() {
       }
       setLoadError(null);
       try {
-        const list = await transactionsApi.list({
-          year,
-          month,
-          type: typeFilter === 'ALL' ? undefined : typeFilter,
-        });
+        const [list, balance] = await Promise.all([
+          transactionsApi.list({
+            year,
+            month,
+            type: typeFilter === 'ALL' ? undefined : typeFilter,
+          }),
+          analyticsApi.getBalance({
+            period: 'MONTH',
+            year,
+            month,
+          }),
+        ]);
         setTransactions(list);
+        setMonthIncomeCents(balance.totalIncomeCents);
+        setMonthExpenseCents(balance.totalExpenseCents);
       } catch (err) {
         setLoadError(
           err instanceof ApiError
@@ -76,6 +88,10 @@ export default function TransactionsScreen() {
       void fetchTransactions(false);
     }, [fetchTransactions])
   );
+
+  useDataRefresh(() => {
+    void fetchTransactions(false);
+  });
 
   function handlePreviousMonth() {
     if (month === 1) {
@@ -115,6 +131,8 @@ export default function TransactionsScreen() {
         prev.filter((item) => item.id !== selectedTransaction.id)
       );
       setSelectedTransaction(null);
+      emitDataChanged();
+      void fetchTransactions(false);
     } catch (err) {
       setDeleteError(
         err instanceof ApiError
@@ -126,13 +144,17 @@ export default function TransactionsScreen() {
     }
   }
 
-  const totalIncomeCents = transactions
-    .filter((t) => t.type === 'INCOME')
-    .reduce((acc, t) => acc + t.amountCents, 0);
+  const totalIncomeCents = monthIncomeCents;
+  const totalExpenseCents = monthExpenseCents;
 
-  const totalExpenseCents = transactions
+  // Paid credit card invoices count toward monthExpenseCents (RN03)
+  const listedAccountExpenseCents = transactions
     .filter((t) => t.type === 'EXPENSE')
     .reduce((acc, t) => acc + t.amountCents, 0);
+  const paidInvoicesCents =
+    typeFilter !== 'INCOME'
+      ? Math.max(0, totalExpenseCents - listedAccountExpenseCents)
+      : 0;
 
   return (
     <SafeAreaView style={{ flex: 1, minHeight: 0 }} className="flex-1 min-h-0 bg-brand-black">
@@ -259,6 +281,35 @@ export default function TransactionsScreen() {
                   onRefresh={() => void fetchTransactions(true)}
                   tintColor="#0A0A0A"
                 />
+              }
+              ListHeaderComponent={
+                paidInvoicesCents > 0 ? (
+                  <Pressable
+                    onPress={() => router.push('/(tabs)/cards')}
+                    className="flex-row items-center bg-brand-card rounded-2xl px-4 py-3.5 border border-brand-border mb-3 active:opacity-80"
+                  >
+                    <View className="w-11 h-11 rounded-xl bg-brand-surface border border-brand-border items-center justify-center mr-3.5">
+                      <Ionicons name="card-outline" size={18} color="#0A0A0A" />
+                    </View>
+                    <View className="flex-1 pr-3">
+                      <Text
+                        numberOfLines={1}
+                        className="font-poppins-semibold text-brand-black text-sm"
+                      >
+                        Pagamentos de fatura
+                      </Text>
+                      <Text
+                        numberOfLines={1}
+                        className="font-poppins text-brand-muted text-xs mt-0.5"
+                      >
+                        Incluído nas despesas do mês · Ver cartões
+                      </Text>
+                    </View>
+                    <Text className="font-poppins-semibold text-brand-black text-sm">
+                      {formatCurrency(-paidInvoicesCents)}
+                    </Text>
+                  </Pressable>
+                ) : undefined
               }
               ListEmptyComponent={
                 <View className="bg-brand-card rounded-2xl p-6 border border-brand-border items-center">

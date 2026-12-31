@@ -12,6 +12,7 @@ import com.financas.card.InvoiceService;
 import com.financas.card.OpenInvoiceSummaryResponse;
 import com.financas.category.Category;
 import com.financas.category.CategoryRepository;
+import com.financas.common.PercentageCalculator;
 import com.financas.exception.BusinessException;
 import com.financas.transaction.Transaction;
 import com.financas.transaction.TransactionRepository;
@@ -255,24 +256,32 @@ public class AnalyticsService {
                 .stream()
                 .collect(Collectors.toMap(Category::getId, Category::getName));
 
-        final long grandTotal = totalAmountCents;
-        List<CategoryBreakdownItemResponse> items = totalsByCategory.entrySet().stream()
-                .map(entry -> {
-                    long currentVal = entry.getValue();
-                    long previousVal = previousTotalsByCategory.getOrDefault(entry.getKey(), 0L);
-                    return new CategoryBreakdownItemResponse(
-                            entry.getKey(),
-                            categoryNames.getOrDefault(entry.getKey(), ""),
-                            currentVal,
-                            calculateSharePercent(currentVal, grandTotal),
-                            previousVal,
-                            Math.subtractExact(currentVal, previousVal),
-                            calculateDeltaPercent(currentVal, previousVal)
-                    );
-                })
-                .sorted(Comparator.comparingLong(CategoryBreakdownItemResponse::amountCents).reversed()
-                        .thenComparing(CategoryBreakdownItemResponse::categoryName))
+        List<Map.Entry<Long, Long>> sortedEntries = totalsByCategory.entrySet().stream()
+                .sorted(Comparator.comparingLong(Map.Entry<Long, Long>::getValue).reversed()
+                        .thenComparing(e -> categoryNames.getOrDefault(e.getKey(), "")))
                 .toList();
+
+        List<Integer> distributedPercentages = PercentageCalculator.distributePercentages(
+                sortedEntries.stream().map(Map.Entry::getValue).toList()
+        );
+        Map<Long, Integer> shareByCategoryId = new HashMap<>();
+        List<CategoryBreakdownItemResponse> items = new ArrayList<>(sortedEntries.size());
+        for (int i = 0; i < sortedEntries.size(); i++) {
+            Map.Entry<Long, Long> entry = sortedEntries.get(i);
+            long currentVal = entry.getValue();
+            long previousVal = previousTotalsByCategory.getOrDefault(entry.getKey(), 0L);
+            int sharePercent = distributedPercentages.get(i);
+            shareByCategoryId.put(entry.getKey(), sharePercent);
+            items.add(new CategoryBreakdownItemResponse(
+                    entry.getKey(),
+                    categoryNames.getOrDefault(entry.getKey(), ""),
+                    currentVal,
+                    sharePercent,
+                    previousVal,
+                    Math.subtractExact(currentVal, previousVal),
+                    calculateDeltaPercent(currentVal, previousVal)
+            ));
+        }
 
         Set<Long> allCategoryIds = new HashSet<>(totalsByCategory.keySet());
         allCategoryIds.addAll(previousTotalsByCategory.keySet());
@@ -285,7 +294,7 @@ public class AnalyticsService {
                             categoryId,
                             categoryNames.getOrDefault(categoryId, ""),
                             currentVal,
-                            calculateSharePercent(currentVal, grandTotal),
+                            shareByCategoryId.getOrDefault(categoryId, 0),
                             previousVal,
                             Math.subtractExact(currentVal, previousVal),
                             calculateDeltaPercent(currentVal, previousVal)

@@ -24,7 +24,7 @@ export function TransactionRow({ transaction, onPress }: TransactionRowProps) {
     >
       <View className="w-11 h-11 rounded-xl bg-brand-surface border border-brand-border items-center justify-center mr-3.5">
         <Ionicons
-          name={isExpense ? 'arrow-down-outline' : 'arrow-up-outline'}
+          name={isExpense ? 'arrow-up-outline' : 'arrow-down-outline'}
           size={18}
           color="#0A0A0A"
         />
