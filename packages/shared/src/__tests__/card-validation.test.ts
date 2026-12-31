@@ -35,6 +35,7 @@ describe('card-validation', () => {
     expect(formatInvoiceStatusPtBr('OPEN')).toBe('Aberta');
     expect(formatInvoiceStatusPtBr('PARTIAL')).toBe('Parcial');
     expect(formatInvoiceStatusPtBr('PAID')).toBe('Paga');
+    expect(formatInvoiceStatusPtBr('OVERDUE')).toBe('Vencida');
     expect(toYearMonth(2027, 3)).toBe('2027-03');
     expect(toYearMonth(2027, 11)).toBe('2027-11');
   });

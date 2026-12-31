@@ -1,10 +1,11 @@
 package com.financas.investment;
 
+import com.financas.common.PercentageCalculator;
 import com.financas.exception.BusinessException;
 import com.financas.exception.ResourceNotFoundException;
-import java.math.BigInteger;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
@@ -50,18 +51,24 @@ public class InvestmentService {
         }
 
         long totalProfitLoss = Math.subtractExact(totalCurrent, totalInvested);
-        Integer totalProfitLossPercent = calculateProfitPercent(totalProfitLoss, totalInvested);
+        Double totalProfitLossPercent = PercentageCalculator.calculateProfitPercent(totalProfitLoss, totalInvested);
 
-        final long grandCurrent = totalCurrent;
-        List<AssetAllocationItemResponse> allocation = valueByClass.entrySet().stream()
-                .map(entry -> new AssetAllocationItemResponse(
-                        entry.getKey(),
-                        entry.getKey().getLabelPtBr(),
-                        entry.getValue(),
-                        calculateSharePercent(entry.getValue(), grandCurrent)
-                ))
-                .sorted(Comparator.comparingLong(AssetAllocationItemResponse::totalValueCents).reversed())
+        List<Map.Entry<InvestmentClass, Long>> sortedClasses = valueByClass.entrySet().stream()
+                .sorted(Comparator.comparingLong(Map.Entry<InvestmentClass, Long>::getValue).reversed())
                 .toList();
+        List<Integer> allocationPercentages = PercentageCalculator.distributePercentages(
+                sortedClasses.stream().map(Map.Entry::getValue).toList()
+        );
+        List<AssetAllocationItemResponse> allocation = new ArrayList<>(sortedClasses.size());
+        for (int i = 0; i < sortedClasses.size(); i++) {
+            Map.Entry<InvestmentClass, Long> entry = sortedClasses.get(i);
+            allocation.add(new AssetAllocationItemResponse(
+                    entry.getKey(),
+                    entry.getKey().getLabelPtBr(),
+                    entry.getValue(),
+                    allocationPercentages.get(i)
+            ));
+        }
 
         List<InvestmentResponse> responses = entities.stream()
                 .map(this::toResponse)
@@ -107,7 +114,11 @@ public class InvestmentService {
         inv.setTicker(normalizeTicker(request.ticker()));
         inv.setAssetClass(request.assetClass());
         inv.setInstitution(normalizeOptionalText(request.institution()));
-        inv.setInvestedAmountCents(request.investedAmountCents());
+        // Once an investment has recorded movements, investedAmountCents is controlled
+        // exclusively by contributions/redemptions so editing other fields cannot overwrite them.
+        if (movementRepository.countByInvestmentId(inv.getId()) == 0L) {
+            inv.setInvestedAmountCents(request.investedAmountCents());
+        }
         inv.setCurrentValueCents(request.currentValueCents());
         inv.setCdiPercentage(request.cdiPercentage());
         inv.setNotes(normalizeOptionalText(request.notes()));
@@ -171,7 +182,8 @@ public class InvestmentService {
 
     private InvestmentResponse toResponse(Investment inv) {
         long profitLoss = Math.subtractExact(inv.getCurrentValueCents(), inv.getInvestedAmountCents());
-        Integer profitPercent = calculateProfitPercent(profitLoss, inv.getInvestedAmountCents());
+        Double profitPercent = PercentageCalculator.calculateProfitPercent(profitLoss, inv.getInvestedAmountCents());
+        long movementCount = movementRepository.countByInvestmentId(inv.getId());
         return new InvestmentResponse(
                 inv.getId(),
                 inv.getName(),
@@ -184,6 +196,7 @@ public class InvestmentService {
                 profitLoss,
                 profitPercent,
                 inv.getCdiPercentage(),
+                movementCount,
                 inv.getNotes(),
                 inv.getCreatedAt(),
                 inv.getUpdatedAt()
@@ -193,26 +206,6 @@ public class InvestmentService {
     private Investment getOwnedInvestment(Long userId, Long investmentId) {
         return investmentRepository.findByIdAndUserId(investmentId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Investimento não encontrado."));
-    }
-
-    private static Integer calculateProfitPercent(long profitLossCents, long investedCents) {
-        if (investedCents <= 0L) {
-            return null;
-        }
-        return BigInteger.valueOf(profitLossCents)
-                .multiply(BigInteger.valueOf(100))
-                .divide(BigInteger.valueOf(investedCents))
-                .intValueExact();
-    }
-
-    private static int calculateSharePercent(long partCents, long totalCents) {
-        if (partCents <= 0L || totalCents <= 0L) {
-            return 0;
-        }
-        return BigInteger.valueOf(partCents)
-                .multiply(BigInteger.valueOf(100))
-                .divide(BigInteger.valueOf(totalCents))
-                .intValueExact();
     }
 
     private static String normalizeTicker(String raw) {

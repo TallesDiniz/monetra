@@ -30,8 +30,10 @@ export function createApiClient(config: ApiClientConfig) {
 
   async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
     const token = config.getToken ? await config.getToken() : null;
+    const method = options.method ?? 'GET';
     const headers: Record<string, string> = {
       Accept: 'application/json',
+      ...(method === 'GET' ? { 'Cache-Control': 'no-cache' } : {}),
       ...options.headers,
     };
 
@@ -44,9 +46,10 @@ export function createApiClient(config: ApiClientConfig) {
     }
 
     const response = await fetch(`${normalizedBaseUrl}${path}`, {
-      method: options.method ?? 'GET',
+      method,
       headers,
       credentials: 'include',
+      cache: 'no-store',
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });
 

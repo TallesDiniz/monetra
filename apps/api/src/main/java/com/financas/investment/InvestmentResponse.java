@@ -12,8 +12,9 @@ public record InvestmentResponse(
         long investedAmountCents,
         long currentValueCents,
         long profitLossCents,
-        Integer profitLossPercent,
+        Double profitLossPercent,
         Integer cdiPercentage,
+        long movementCount,
         String notes,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt

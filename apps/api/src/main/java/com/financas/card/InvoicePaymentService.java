@@ -7,6 +7,7 @@ import com.financas.category.CategoryRepository;
 import com.financas.exception.BusinessException;
 import com.financas.exception.ResourceNotFoundException;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -125,7 +126,12 @@ public class InvoicePaymentService {
 
         long updatedPaidCents = Math.addExact(previousPaidCents, savedPayment.getAmountCents());
         long updatedRemainingCents = Math.max(0L, invoiceTotalCents - updatedPaidCents);
-        InvoiceStatus updatedStatus = InvoiceStatus.calculate(invoiceTotalCents, updatedPaidCents);
+        InvoiceStatus updatedStatus = InvoiceStatus.calculate(
+                invoiceTotalCents,
+                updatedPaidCents,
+                invoice.getDueDate(),
+                LocalDate.now(clock)
+        );
 
         List<InvoicePaymentAllocationResponse> allocationResponses = savedAllocations.stream()
                 .map(a -> new InvoicePaymentAllocationResponse(
@@ -165,7 +171,12 @@ public class InvoicePaymentService {
         long invoiceTotalCents = installmentRepository.sumAmountCentsByInvoiceId(invoice.getId());
         long totalPaidCents = payments.stream().mapToLong(InvoicePayment::getAmountCents).sum();
         long remainingCents = Math.max(0L, invoiceTotalCents - totalPaidCents);
-        InvoiceStatus status = InvoiceStatus.calculate(invoiceTotalCents, totalPaidCents);
+        InvoiceStatus status = InvoiceStatus.calculate(
+                invoiceTotalCents,
+                totalPaidCents,
+                invoice.getDueDate(),
+                LocalDate.now(clock)
+        );
 
         List<Long> paymentIds = payments.stream().map(InvoicePayment::getId).toList();
         Map<Long, List<InvoicePaymentAllocation>> allocationsByPaymentId = allocationRepository

@@ -60,3 +60,34 @@ export function parseCurrencyToCents(input: string): number {
 
   return isNegative ? -totalCents : totalCents;
 }
+
+/**
+ * Formats a numeric percentage in pt-BR with comma decimal separator.
+ * Examples:
+ *  - (3.55, { signed: true, decimals: 2 })  -> "+3,55%"
+ *  - (-3.5, { signed: true, decimals: 2 })  -> "-3,50%"
+ *  - (10, { signed: false, decimals: 2 })   -> "10,00%"
+ */
+export function formatPercentPtBr(
+  value: number,
+  options?: { signed?: boolean; decimals?: number }
+): string {
+  const signed = options?.signed ?? false;
+  const decimals = options?.decimals ?? 2;
+  const isNegative = value < 0;
+  const absFormatted = Math.abs(value).toFixed(decimals).replace('.', ',');
+  const sign = isNegative ? '-' : signed && value > 0 ? '+' : '';
+  return `${sign}${absFormatted}%`;
+}
+
+/**
+ * Formats a raw numeric rate string from BCB SGS (e.g. "13.75") into pt-BR ("13,75").
+ */
+export function formatRatePtBr(raw: string): string {
+  const trimmed = raw.trim();
+  const parsed = Number(trimmed.replace(',', '.'));
+  if (!Number.isFinite(parsed)) {
+    return trimmed.replace('.', ',');
+  }
+  return parsed.toFixed(2).replace('.', ',');
+}

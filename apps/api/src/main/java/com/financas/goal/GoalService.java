@@ -4,6 +4,7 @@ import com.financas.account.Account;
 import com.financas.account.AccountRepository;
 import com.financas.account.AccountResponse;
 import com.financas.account.AccountService;
+import com.financas.common.PercentageCalculator;
 import com.financas.exception.BusinessException;
 import com.financas.exception.ResourceNotFoundException;
 import java.math.BigInteger;
@@ -267,7 +268,7 @@ public class GoalService {
             if (totalEstimated > 0L) {
                 progressPercent = calculatePercent(purchasedEstimated, totalEstimated);
             } else {
-                progressPercent = items.isEmpty() ? 0 : (purchasedCount * 100) / items.size();
+                progressPercent = calculatePercent(purchasedCount, items.size());
             }
             completed = !items.isEmpty() && purchasedCount == items.size();
         }
@@ -295,16 +296,7 @@ public class GoalService {
     }
 
     private int calculatePercent(long currentCents, long targetCents) {
-        if (currentCents <= 0L || targetCents <= 0L) {
-            return 0;
-        }
-        if (currentCents >= targetCents) {
-            return 100;
-        }
-        return BigInteger.valueOf(currentCents)
-                .multiply(BigInteger.valueOf(100))
-                .divide(BigInteger.valueOf(targetCents))
-                .intValueExact();
+        return PercentageCalculator.calculateRoundedPercent(currentCents, targetCents);
     }
 
     private Goal getOwnedGoal(Long userId, Long goalId) {

@@ -10,5 +10,7 @@ public interface InvestmentMovementRepository extends JpaRepository<InvestmentMo
             Long investmentId
     );
 
+    long countByInvestmentId(Long investmentId);
+
     void deleteAllByInvestmentId(Long investmentId);
 }

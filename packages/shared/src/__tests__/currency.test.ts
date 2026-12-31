@@ -1,4 +1,9 @@
-import { formatCurrency, parseCurrencyToCents } from '../utils/currency';
+import {
+  formatCurrency,
+  formatPercentPtBr,
+  formatRatePtBr,
+  parseCurrencyToCents,
+} from '../utils/currency';
 
 describe('formatCurrency', () => {
   it('formats positive values in cents to BRL', () => {
@@ -37,5 +42,20 @@ describe('parseCurrencyToCents', () => {
   it('returns zero for empty or zero inputs', () => {
     expect(parseCurrencyToCents('')).toBe(0);
     expect(parseCurrencyToCents('R$ 0,00')).toBe(0);
+  });
+});
+
+describe('formatPercentPtBr and formatRatePtBr', () => {
+  it('formats signed and unsigned percentages with pt-BR comma', () => {
+    expect(formatPercentPtBr(3.55, { signed: true, decimals: 2 })).toBe('+3,55%');
+    expect(formatPercentPtBr(-3.5, { signed: true, decimals: 2 })).toBe('-3,50%');
+    expect(formatPercentPtBr(0, { signed: true, decimals: 2 })).toBe('0,00%');
+    expect(formatPercentPtBr(10, { signed: false, decimals: 2 })).toBe('10,00%');
+  });
+
+  it('formats BCB SGS rate strings in pt-BR', () => {
+    expect(formatRatePtBr('13.75')).toBe('13,75');
+    expect(formatRatePtBr('13.65')).toBe('13,65');
+    expect(formatRatePtBr('10')).toBe('10,00');
   });
 });

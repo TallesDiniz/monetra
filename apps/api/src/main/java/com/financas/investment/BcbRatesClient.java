@@ -52,19 +52,25 @@ public class BcbRatesClient {
             return current;
         }
 
-        String selic = fetchLatestValue(SELIC_URL);
-        String cdi = fetchLatestValue(CDI_URL);
+        RatePoint selic = fetchLatestPoint(SELIC_URL);
+        RatePoint cdi = fetchLatestPoint(CDI_URL);
         if (selic == null && cdi == null) {
             return current;
         }
 
-        MarketRatesResponse fresh = new MarketRatesResponse(selic, cdi, "Banco Central (SGS)");
+        String selicVal = selic != null ? selic.value() : null;
+        String cdiVal = cdi != null ? cdi.value() : null;
+        String refDate = cdi != null && cdi.date() != null
+                ? cdi.date()
+                : (selic != null ? selic.date() : null);
+
+        MarketRatesResponse fresh = new MarketRatesResponse(selicVal, cdiVal, refDate, "Banco Central (SGS)");
         this.cachedRates = fresh;
         this.cachedAt = Instant.now();
         return fresh;
     }
 
-    private String fetchLatestValue(String url) {
+    private RatePoint fetchLatestPoint(String url) {
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(url))
@@ -78,14 +84,20 @@ public class BcbRatesClient {
             }
             JsonNode root = objectMapper.readTree(response.body());
             if (root.isArray() && !root.isEmpty()) {
-                JsonNode val = root.get(0).get("valor");
+                JsonNode first = root.get(0);
+                JsonNode val = first.get("valor");
+                JsonNode date = first.get("data");
                 if (val != null && !val.asText().isBlank()) {
-                    return val.asText().trim();
+                    String dateStr = (date != null && !date.asText().isBlank()) ? date.asText().trim() : null;
+                    return new RatePoint(val.asText().trim(), dateStr);
                 }
             }
             return null;
         } catch (Exception ex) {
             return null;
         }
+    }
+
+    private record RatePoint(String value, String date) {
     }
 }

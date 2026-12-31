@@ -6,7 +6,7 @@ public record InvestmentPortfolioSummaryResponse(
         long totalInvestedCents,
         long totalCurrentValueCents,
         long totalProfitLossCents,
-        Integer totalProfitLossPercent,
+        Double totalProfitLossPercent,
         List<AssetAllocationItemResponse> allocation,
         MarketRatesResponse rates,
         List<InvestmentResponse> investments

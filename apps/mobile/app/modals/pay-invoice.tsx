@@ -26,6 +26,7 @@ import {
 } from '@financas/shared';
 import { DateField } from '../../components/DateField';
 import { accountsApi, creditCardsApi } from '../../services/api';
+import { emitDataChanged } from '../../services/data-events';
 
 function parseYearMonthLabel(yearMonth: string | undefined): string {
   if (!yearMonth || !/^\d{4}-\d{2}$/.test(yearMonth)) {
@@ -146,6 +147,7 @@ export default function PayInvoiceModalScreen() {
         amountCents,
         paymentDate: isoPaymentDate,
       });
+      emitDataChanged();
       router.back();
     } catch (err) {
       setFormError(

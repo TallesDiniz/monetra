@@ -123,7 +123,7 @@ class InvestmentIntegrationTest {
                 .andExpect(jsonPath("$.allocation[1].assetClass").value("REAL_ESTATE"))
                 .andExpect(jsonPath("$.allocation[1].percentage").value(45));
 
-        // 4. Register contribution of 50000 on fixed income -> invested=150000, current=160000
+        // 4. Register contribution of 50000 on fixed income -> invested=150000, current=160000, profit=6.67%
         mockMvc.perform(post("/api/v1/investments/{id}/movements", fixed.id())
                         .header(HttpHeaders.AUTHORIZATION, bearer(userA))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -135,7 +135,28 @@ class InvestmentIntegrationTest {
                         ))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.investedAmountCents").value(150000))
-                .andExpect(jsonPath("$.currentValueCents").value(160000));
+                .andExpect(jsonPath("$.currentValueCents").value(160000))
+                .andExpect(jsonPath("$.profitLossPercent").value(6.67))
+                .andExpect(jsonPath("$.movementCount").value(1));
+
+        // 4b. Editing investment after a movement preserves investedAmountCents (B2)
+        mockMvc.perform(put("/api/v1/investments/{id}", fixed.id())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(userA))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UpdateInvestmentRequest(
+                                "CDB Nubank 100%",
+                                null,
+                                InvestmentClass.FIXED_INCOME,
+                                "Nubank",
+                                100000L, // stale value must be ignored once movementCount > 0
+                                162000L,
+                                100,
+                                "Atualizado"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("CDB Nubank 100%"))
+                .andExpect(jsonPath("$.investedAmountCents").value(150000))
+                .andExpect(jsonPath("$.currentValueCents").value(162000));
 
         // 5. Reject redemption exceeding current value
         mockMvc.perform(post("/api/v1/investments/{id}/movements", fixed.id())
