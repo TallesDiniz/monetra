@@ -140,6 +140,14 @@ export default function TabsLayout() {
           tabBarButton: () => null,
         }}
       />
+      <Tabs.Screen
+        name="investments"
+        options={{
+          title: 'Investimentos',
+          tabBarItemStyle: { display: 'none' },
+          tabBarButton: () => null,
+        }}
+      />
         </Tabs>
       </View>
     </View>

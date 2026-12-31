@@ -10,6 +10,7 @@ interface SidebarItem {
     | '/(tabs)/analytics'
     | '/(tabs)/transactions'
     | '/(tabs)/cards'
+    | '/(tabs)/investments'
     | '/(tabs)/goals'
     | '/(tabs)/profile';
   matchPaths: string[];
@@ -45,6 +46,13 @@ const NAV_ITEMS: SidebarItem[] = [
     matchPaths: ['/cards'],
     icon: 'card-outline',
     activeIcon: 'card',
+  },
+  {
+    label: 'Investimentos',
+    href: '/(tabs)/investments',
+    matchPaths: ['/investments'],
+    icon: 'trending-up-outline',
+    activeIcon: 'trending-up',
   },
   {
     label: 'Metas',

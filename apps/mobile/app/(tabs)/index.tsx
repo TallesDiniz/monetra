@@ -290,33 +290,55 @@ export default function HomeScreen() {
               </View>
             ) : null}
 
-            {/* Quick access hub for Mobile (Opção A: Metas & Compras shortcut) */}
+            {/* Quick access hub for Mobile (Opção A: Metas & Investimentos shortcuts) */}
             {!isDesktop ? (
               <View className="flex-row gap-3 mb-5">
                 <Pressable
-                  onPress={() => router.push('/(tabs)/goals')}
-                  className="flex-1 flex-row items-center justify-between bg-brand-card rounded-2xl px-4 py-3.5 border border-brand-border active:opacity-80"
+                  onPress={() => router.push('/(tabs)/investments')}
+                  className="flex-1 bg-brand-card rounded-2xl p-3.5 border border-brand-border active:opacity-80"
                 >
-                  <View className="flex-row items-center flex-1 pr-2">
-                    <View className="w-9 h-9 rounded-xl bg-brand-black items-center justify-center mr-3">
+                  <View className="flex-row items-center justify-between mb-2">
+                    <View className="w-8 h-8 rounded-xl bg-brand-black items-center justify-center">
+                      <Ionicons name="trending-up-outline" size={16} color="#FFFFFF" />
+                    </View>
+                    <Ionicons name="chevron-forward" size={15} color="#737373" />
+                  </View>
+                  <Text
+                    numberOfLines={1}
+                    className="font-poppins-semibold text-brand-black text-xs"
+                  >
+                    Investimentos
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    className="font-poppins text-brand-muted text-[11px]"
+                  >
+                    Carteira e CDI
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => router.push('/(tabs)/goals')}
+                  className="flex-1 bg-brand-card rounded-2xl p-3.5 border border-brand-border active:opacity-80"
+                >
+                  <View className="flex-row items-center justify-between mb-2">
+                    <View className="w-8 h-8 rounded-xl bg-brand-black items-center justify-center">
                       <Ionicons name="flag-outline" size={16} color="#FFFFFF" />
                     </View>
-                    <View className="flex-1">
-                      <Text
-                        numberOfLines={1}
-                        className="font-poppins-semibold text-brand-black text-xs"
-                      >
-                        Metas & Compras
-                      </Text>
-                      <Text
-                        numberOfLines={1}
-                        className="font-poppins text-brand-muted text-[11px]"
-                      >
-                        Objetivos e listas
-                      </Text>
-                    </View>
+                    <Ionicons name="chevron-forward" size={15} color="#737373" />
                   </View>
-                  <Ionicons name="chevron-forward" size={16} color="#737373" />
+                  <Text
+                    numberOfLines={1}
+                    className="font-poppins-semibold text-brand-black text-xs"
+                  >
+                    Metas & Compras
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    className="font-poppins text-brand-muted text-[11px]"
+                  >
+                    Objetivos e listas
+                  </Text>
                 </Pressable>
               </View>
             ) : null}

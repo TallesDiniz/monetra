@@ -52,6 +52,7 @@ export { createTransactionsApi } from './api/transactions';
 export { createCreditCardsApi } from './api/cards';
 export { createAnalyticsApi } from './api/analytics';
 export { createGoalsApi } from './api/goals';
+export { createInvestmentsApi } from './api/investments';
 export type {
   ApiErrorResponse,
   FieldErrorResponse,
@@ -125,3 +126,17 @@ export type {
   UpdateGoalItemRequest,
   UpdateGoalRequest,
 } from './types/goal';
+export { INVESTMENT_CLASSES } from './types/investment';
+export type {
+  AssetAllocationItemResponse,
+  CreateInvestmentMovementRequest,
+  CreateInvestmentRequest,
+  InvestmentClass,
+  InvestmentClassOption,
+  InvestmentMovementResponse,
+  InvestmentMovementType,
+  InvestmentPortfolioSummaryResponse,
+  InvestmentResponse,
+  MarketRatesResponse,
+  UpdateInvestmentRequest,
+} from './types/investment';
