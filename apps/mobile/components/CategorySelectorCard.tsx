@@ -33,6 +33,7 @@ export function CategorySelectorCard({
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [modalMode, setModalMode] = useState<ModalMode>('closed');
+  const [lastFormMode, setLastFormMode] = useState<'create' | 'rename'>('create');
   const [activeCategory, setActiveCategory] = useState<CategoryResponse | null>(null);
   const [nameInput, setNameInput] = useState('');
   const [modalError, setModalError] = useState<string | null>(null);
@@ -63,6 +64,7 @@ export function CategorySelectorCard({
     setActiveCategory(null);
     setNameInput('');
     setModalError(null);
+    setLastFormMode('create');
     setModalMode('create');
   }
 
@@ -78,6 +80,7 @@ export function CategorySelectorCard({
     }
     setNameInput(activeCategory.name);
     setModalError(null);
+    setLastFormMode('rename');
     setModalMode('rename');
   }
 
@@ -277,7 +280,7 @@ export function CategorySelectorCard({
                 </Text>
 
                 {modalError ? (
-                  <Text className="font-poppins text-brand-black text-xs mb-4">
+                  <Text className="font-poppins text-red-600 text-xs mb-4">
                     {modalError}
                   </Text>
                 ) : null}
@@ -319,10 +322,10 @@ export function CategorySelectorCard({
             ) : (
               <>
                 <Text className="font-poppins-semibold text-brand-black text-lg">
-                  {modalMode === 'create' ? 'Nova categoria' : 'Editar categoria'}
+                  {lastFormMode === 'create' ? 'Nova categoria' : 'Editar categoria'}
                 </Text>
                 <Text className="font-poppins text-brand-muted text-xs mt-1 mb-4">
-                  {modalMode === 'create'
+                  {lastFormMode === 'create'
                     ? `Será criada como categoria de ${type === 'EXPENSE' ? 'despesa' : 'receita'}.`
                     : 'Informe o novo nome da categoria.'}
                 </Text>
@@ -335,13 +338,13 @@ export function CategorySelectorCard({
                   autoFocus
                   editable={!isSubmitting}
                   onSubmitEditing={() =>
-                    void (modalMode === 'create' ? handleCreate() : handleRename())
+                    void (lastFormMode === 'create' ? handleCreate() : handleRename())
                   }
                   className="bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins text-brand-black text-sm"
                 />
 
                 {modalError ? (
-                  <Text className="font-poppins text-brand-black text-xs mt-2">
+                  <Text className="font-poppins text-red-600 text-xs mt-2">
                     {modalError}
                   </Text>
                 ) : null}

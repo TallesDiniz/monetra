@@ -83,7 +83,7 @@ Seguir o padrão visual de um kit de UI de finanças fornecido pelo dono, **mant
 - Controle segmentado, cartões arredondados, botões em pílula
 - Navegação inferior flutuante com **5 abas**: Início, Análises, Transações, Cartões e Perfil
 - Fonte do kit: Poppins
-- Sem cores nos valores: despesas identificadas pelo sinal de menos; gráficos em preto e cinza
+- Sem cores nos valores: despesas identificadas pelo sinal de menos; gráficos em preto e cinza (mensagens de erro de validação em formulários podem usar vermelho discreto para acessibilidade)
 
 ### Categorias (comportamento definido)
 

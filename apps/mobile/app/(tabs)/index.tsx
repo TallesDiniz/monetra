@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   RefreshControl,
   SafeAreaView,
@@ -49,6 +50,7 @@ export default function HomeScreen() {
   const [month, setMonth] = useState(now.getMonth() + 1);
 
   const [summary, setSummary] = useState<HomeSummaryResponse | null>(null);
+  const [showAllOpenInvoices, setShowAllOpenInvoices] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -124,6 +126,9 @@ export default function HomeScreen() {
   const expenseRatioPercent = summary?.expenseRatioPercent ?? 0;
   const totalOpenInvoicesCents = summary?.totalOpenInvoicesCents ?? 0;
   const openInvoices = summary?.openInvoices ?? [];
+  const visibleOpenInvoices = showAllOpenInvoices
+    ? openInvoices
+    : openInvoices.slice(0, 2);
   const recentTransactions = summary?.recentTransactions ?? [];
 
   return (
@@ -146,18 +151,20 @@ export default function HomeScreen() {
               </Text>
             </View>
 
-            <Pressable
-              onPress={() => router.push('/modals/new-transaction')}
-              className="bg-white rounded-full px-4 py-2 active:opacity-80"
-            >
-              <Text className="font-poppins-semibold text-brand-black text-xs">
-                + Nova
-              </Text>
-            </Pressable>
+            {!isDesktop ? (
+              <Pressable
+                onPress={() => router.push('/modals/new-transaction')}
+                className="bg-white rounded-full px-4 py-2 active:opacity-80 shrink-0"
+              >
+                <Text className="font-poppins-semibold text-brand-black text-xs">
+                  + Nova
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
 
           <View className="flex-row items-center justify-between mt-6">
-            <View className="flex-1 pr-4">
+            <View className="flex-1 min-w-0 pr-3">
               <Text className="font-poppins text-neutral-400 text-xs">
                 Saldo total
               </Text>
@@ -165,13 +172,17 @@ export default function HomeScreen() {
                 cents={totalBalanceCents}
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                className="font-poppins-bold text-white text-2xl mt-1"
+                className={
+                  isDesktop
+                    ? 'font-poppins-bold text-white text-2xl mt-1'
+                    : 'font-poppins-bold text-white text-lg mt-1'
+                }
               />
             </View>
 
             <View className="w-px h-11 bg-neutral-700" />
 
-            <View className="flex-1 pl-4">
+            <View className="flex-1 min-w-0 pl-3">
               <Text className="font-poppins text-neutral-400 text-xs">
                 Despesas
               </Text>
@@ -179,7 +190,11 @@ export default function HomeScreen() {
                 cents={periodExpenseCents > 0 ? -periodExpenseCents : 0}
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                className="font-poppins-bold text-white text-2xl mt-1"
+                className={
+                  isDesktop
+                    ? 'font-poppins-bold text-white text-2xl mt-1'
+                    : 'font-poppins-bold text-white text-lg mt-1'
+                }
               />
             </View>
           </View>
@@ -277,11 +292,16 @@ export default function HomeScreen() {
                 <Ionicons name="chevron-back" size={18} color="#0A0A0A" />
               </Pressable>
 
-              <Text className="font-poppins-semibold text-brand-black text-base">
-                {period === 'MONTH'
-                  ? formatMonthYearPtBr(year, month)
-                  : String(year)}
-              </Text>
+              <View className="flex-row items-center gap-2">
+                <Text className="font-poppins-semibold text-brand-black text-base">
+                  {period === 'MONTH'
+                    ? formatMonthYearPtBr(year, month)
+                    : String(year)}
+                </Text>
+                {isLoading && summary ? (
+                  <ActivityIndicator size="small" color="#0A0A0A" />
+                ) : null}
+              </View>
 
               <Pressable
                 onPress={handleNextPeriod}
@@ -292,8 +312,8 @@ export default function HomeScreen() {
             </View>
 
             {error ? (
-              <View className="mb-4 rounded-2xl bg-neutral-200 border border-neutral-400 px-4 py-3">
-                <Text className="font-poppins-medium text-brand-black text-xs">
+              <View className="mb-4 rounded-2xl bg-red-50 border border-red-200 px-4 py-3">
+                <Text className="font-poppins-medium text-red-600 text-xs">
                   {error}
                 </Text>
               </View>
@@ -360,29 +380,35 @@ export default function HomeScreen() {
               </View>
             ) : (
               <FadeInView
-                style={
+                style={[
                   isDesktop
                     ? { flexDirection: 'row', gap: 24, alignItems: 'flex-start' }
-                    : undefined
-                }
+                    : undefined,
+                  isLoading && summary ? { opacity: 0.55 } : undefined,
+                ]}
               >
                 {/* Open invoices card (separated from balance and charts - RF16) */}
                 <View
                   style={isDesktop ? { flex: 1 } : undefined}
                   className="bg-brand-card rounded-2xl p-5 border border-brand-border mb-6"
                 >
-                  <View className="flex-row items-center justify-between">
-                    <View>
+                  <View className="flex-row items-center justify-between gap-3">
+                    <View className="flex-1 min-w-0">
                       <Text className="font-poppins-semibold text-brand-black text-sm">
                         Faturas em aberto
                       </Text>
-                      <Text className="font-poppins text-brand-muted text-[11px] mt-0.5">
+                      <Text
+                        numberOfLines={2}
+                        className="font-poppins text-brand-muted text-[11px] mt-0.5"
+                      >
                         Separado do saldo até o pagamento
                       </Text>
                     </View>
                     <AnimatedCurrencyText
                       cents={totalOpenInvoicesCents}
-                      className="font-poppins-bold text-brand-black text-base"
+                      numberOfLines={1}
+                      style={{ flexShrink: 0 }}
+                      className="font-poppins-bold text-brand-black text-sm shrink-0"
                     />
                   </View>
 
@@ -392,7 +418,7 @@ export default function HomeScreen() {
                     </Text>
                   ) : (
                     <View className="mt-4 gap-2.5">
-                      {openInvoices.map((inv) => (
+                      {visibleOpenInvoices.map((inv) => (
                         <Pressable
                           key={inv.invoiceId}
                           onPress={() =>
@@ -413,7 +439,7 @@ export default function HomeScreen() {
                           }
                           className="flex-row items-center justify-between bg-brand-surface rounded-xl px-3.5 py-3 border border-brand-border active:opacity-80"
                         >
-                          <View className="flex-1 pr-3">
+                          <View className="flex-1 min-w-0 pr-3">
                             <Text
                               numberOfLines={1}
                               className="font-poppins-semibold text-brand-black text-xs"
@@ -427,8 +453,11 @@ export default function HomeScreen() {
                             </Text>
                           </View>
 
-                          <View className="items-end">
-                            <Text className="font-poppins-semibold text-brand-black text-xs">
+                          <View className="items-end shrink-0">
+                            <Text
+                              numberOfLines={1}
+                              className="font-poppins-semibold text-brand-black text-xs"
+                            >
                               {formatCurrency(inv.remainingAmountCents)}
                             </Text>
                             <Text className="font-poppins-medium text-brand-muted text-[10px]">
@@ -437,12 +466,32 @@ export default function HomeScreen() {
                           </View>
                         </Pressable>
                       ))}
+
+                      {openInvoices.length > 2 ? (
+                        <Pressable
+                          onPress={() => setShowAllOpenInvoices((prev) => !prev)}
+                          className="pt-1 items-center active:opacity-70"
+                        >
+                          <Text className="font-poppins-medium text-brand-black text-xs">
+                            {showAllOpenInvoices
+                              ? 'Mostrar menos'
+                              : `Ver todas as faturas (${openInvoices.length})`}
+                          </Text>
+                        </Pressable>
+                      ) : null}
                     </View>
                   )}
                 </View>
 
                 {/* Recent transactions */}
-                <View style={isDesktop ? { flex: 1.2 } : undefined}>
+                <View
+                  style={isDesktop ? { flex: 1.2 } : undefined}
+                  className={
+                    isDesktop
+                      ? 'bg-brand-card rounded-2xl p-5 border border-brand-border mb-6'
+                      : undefined
+                  }
+                >
                 <View className="flex-row items-center justify-between mb-3">
                   <Text className="font-poppins-semibold text-brand-black text-sm">
                     Últimas transações

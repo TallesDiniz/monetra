@@ -25,6 +25,7 @@ import {
   type InvoicePaymentFormErrors,
 } from '@financas/shared';
 import { DateField } from '../../components/DateField';
+import { ModalRouteShell } from '../../components/ModalRouteShell';
 import { accountsApi, creditCardsApi } from '../../services/api';
 import { emitDataChanged } from '../../services/data-events';
 
@@ -167,8 +168,7 @@ export default function PayInvoiceModalScreen() {
     amountCents > 0 && amountCents === remainingAmountCents;
 
   return (
-    <SafeAreaView style={{ flex: 1, minHeight: 0 }} className="flex-1 min-h-0 bg-brand-black">
-      <StatusBar style="light" />
+    <ModalRouteShell>
       <KeyboardAvoidingView
         style={{ flex: 1, minHeight: 0 }}
         className="flex-1 min-h-0 bg-brand-black"
@@ -434,6 +434,6 @@ export default function PayInvoiceModalScreen() {
           )}
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </ModalRouteShell>
   );
 }

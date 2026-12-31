@@ -32,6 +32,7 @@ import {
   FadeInView,
   SkeletonBlock,
 } from '../../components/AnimatedUi';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { DateField } from '../../components/DateField';
 import { DonutChart } from '../../components/DonutChart';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
@@ -76,6 +77,10 @@ export default function InvestmentsScreen() {
   const [notes, setNotes] = useState('');
   const [assetModalError, setAssetModalError] = useState<string | null>(null);
   const [isSavingAsset, setIsSavingAsset] = useState(false);
+
+  // Delete confirmation state
+  const [deleteTarget, setDeleteTarget] = useState<InvestmentResponse | null>(null);
+  const [isDeletingAsset, setIsDeletingAsset] = useState(false);
 
   // Movement (Aporte / Resgate) modal
   const [movementAsset, setMovementAsset] = useState<InvestmentResponse | null>(null);
@@ -199,10 +204,15 @@ export default function InvestmentsScreen() {
     }
   }
 
-  async function handleDeleteAsset(asset: InvestmentResponse) {
+  async function handleConfirmDeleteAsset() {
+    if (!deleteTarget) {
+      return;
+    }
+    setIsDeletingAsset(true);
     setScreenError(null);
     try {
-      await investmentsApi.delete(asset.id);
+      await investmentsApi.delete(deleteTarget.id);
+      setDeleteTarget(null);
       await fetchSummary(false);
       emitDataChanged();
     } catch (err) {
@@ -211,6 +221,9 @@ export default function InvestmentsScreen() {
           ? err.message
           : 'Não foi possível excluir o investimento.'
       );
+      setDeleteTarget(null);
+    } finally {
+      setIsDeletingAsset(false);
     }
   }
 
@@ -327,7 +340,7 @@ export default function InvestmentsScreen() {
           </View>
 
           <View className="flex-row items-center justify-between mt-5">
-            <View className="flex-1 pr-4">
+            <View className="flex-1 min-w-0 pr-3">
               <Text className="font-poppins text-neutral-400 text-xs">
                 Patrimônio atual
               </Text>
@@ -335,27 +348,40 @@ export default function InvestmentsScreen() {
                 cents={totalCurrentValueCents}
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                className="font-poppins-bold text-white text-2xl mt-1"
+                className={
+                  isDesktop
+                    ? 'font-poppins-bold text-white text-2xl mt-1'
+                    : 'font-poppins-bold text-white text-lg mt-1'
+                }
               />
             </View>
 
             <View className="w-px h-10 bg-neutral-700" />
 
-            <View className="flex-1 pl-4">
+            <View className="flex-1 min-w-0 pl-3">
               <Text className="font-poppins text-neutral-400 text-xs">
                 Rendimento
               </Text>
               <Text
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                className="font-poppins-bold text-white text-xl mt-1"
+                className={
+                  isDesktop
+                    ? 'font-poppins-bold text-white text-xl mt-1'
+                    : 'font-poppins-bold text-white text-base mt-1'
+                }
               >
                 {totalProfitLossCents > 0 ? '+ ' : ''}
                 {formatCurrency(totalProfitLossCents)}
-                {totalProfitLossPercent !== null
-                  ? ` (${formatPercentPtBr(totalProfitLossPercent, { signed: true, decimals: 2 })})`
-                  : ''}
               </Text>
+              {totalProfitLossPercent !== null ? (
+                <Text className="font-poppins-medium text-neutral-300 text-xs mt-0.5">
+                  {formatPercentPtBr(totalProfitLossPercent, {
+                    signed: true,
+                    decimals: 2,
+                  })}
+                </Text>
+              ) : null}
             </View>
           </View>
 
@@ -400,8 +426,8 @@ export default function InvestmentsScreen() {
             }
           >
             {screenError ? (
-              <View className="mb-4 rounded-2xl bg-neutral-200 border border-neutral-400 px-4 py-3">
-                <Text className="font-poppins-medium text-brand-black text-xs">
+              <View className="mb-4 rounded-2xl bg-red-50 border border-red-200 px-4 py-3">
+                <Text className="font-poppins-medium text-red-600 text-xs">
                   {screenError}
                 </Text>
               </View>
@@ -459,55 +485,102 @@ export default function InvestmentsScreen() {
 
                 {/* Assets list */}
                 <View style={isDesktop ? { flex: 1.2 } : undefined}>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    className="mb-4"
-                    contentContainerStyle={{ gap: 8 }}
-                  >
-                    <Pressable
-                      onPress={() => setClassFilter('ALL')}
-                      className={
-                        classFilter === 'ALL'
-                          ? 'bg-brand-black rounded-full px-4 py-2'
-                          : 'bg-white border border-brand-border rounded-full px-4 py-2'
-                      }
-                    >
-                      <Text
+                  {isDesktop ? (
+                    <View className="flex-row flex-wrap gap-2 mb-4">
+                      <Pressable
+                        onPress={() => setClassFilter('ALL')}
                         className={
                           classFilter === 'ALL'
-                            ? 'font-poppins-semibold text-white text-xs'
-                            : 'font-poppins text-brand-black text-xs'
+                            ? 'bg-brand-black rounded-full px-4 py-2'
+                            : 'bg-white border border-brand-border rounded-full px-4 py-2'
                         }
                       >
-                        Todos ({allInvestments.length})
-                      </Text>
-                    </Pressable>
-                    {INVESTMENT_CLASSES.map((cls) => {
-                      const active = classFilter === cls.value;
-                      return (
-                        <Pressable
-                          key={cls.value}
-                          onPress={() => setClassFilter(cls.value)}
+                        <Text
                           className={
-                            active
-                              ? 'bg-brand-black rounded-full px-4 py-2'
-                              : 'bg-white border border-brand-border rounded-full px-4 py-2'
+                            classFilter === 'ALL'
+                              ? 'font-poppins-semibold text-white text-xs'
+                              : 'font-poppins text-brand-black text-xs'
                           }
                         >
-                          <Text
+                          Todos ({allInvestments.length})
+                        </Text>
+                      </Pressable>
+                      {INVESTMENT_CLASSES.map((cls) => {
+                        const active = classFilter === cls.value;
+                        return (
+                          <Pressable
+                            key={cls.value}
+                            onPress={() => setClassFilter(cls.value)}
                             className={
                               active
-                                ? 'font-poppins-semibold text-white text-xs'
-                                : 'font-poppins text-brand-black text-xs'
+                                ? 'bg-brand-black rounded-full px-4 py-2'
+                                : 'bg-white border border-brand-border rounded-full px-4 py-2'
                             }
                           >
-                            {cls.label}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </ScrollView>
+                            <Text
+                              className={
+                                active
+                                  ? 'font-poppins-semibold text-white text-xs'
+                                  : 'font-poppins text-brand-black text-xs'
+                              }
+                            >
+                              {cls.label}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ) : (
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      className="mb-4"
+                      contentContainerStyle={{ gap: 8 }}
+                    >
+                      <Pressable
+                        onPress={() => setClassFilter('ALL')}
+                        className={
+                          classFilter === 'ALL'
+                            ? 'bg-brand-black rounded-full px-4 py-2'
+                            : 'bg-white border border-brand-border rounded-full px-4 py-2'
+                        }
+                      >
+                        <Text
+                          className={
+                            classFilter === 'ALL'
+                              ? 'font-poppins-semibold text-white text-xs'
+                              : 'font-poppins text-brand-black text-xs'
+                          }
+                        >
+                          Todos ({allInvestments.length})
+                        </Text>
+                      </Pressable>
+                      {INVESTMENT_CLASSES.map((cls) => {
+                        const active = classFilter === cls.value;
+                        return (
+                          <Pressable
+                            key={cls.value}
+                            onPress={() => setClassFilter(cls.value)}
+                            className={
+                              active
+                                ? 'bg-brand-black rounded-full px-4 py-2'
+                                : 'bg-white border border-brand-border rounded-full px-4 py-2'
+                            }
+                          >
+                            <Text
+                              className={
+                                active
+                                  ? 'font-poppins-semibold text-white text-xs'
+                                  : 'font-poppins text-brand-black text-xs'
+                              }
+                            >
+                              {cls.label}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </ScrollView>
+                  )}
 
                   <View className="gap-3">
                     {filteredInvestments.map((inv) => (
@@ -559,7 +632,7 @@ export default function InvestmentsScreen() {
                               />
                             </Pressable>
                             <Pressable
-                              onPress={() => void handleDeleteAsset(inv)}
+                              onPress={() => setDeleteTarget(inv)}
                               className="w-8 h-8 rounded-full bg-brand-surface border border-brand-border items-center justify-center active:opacity-80"
                             >
                               <Ionicons
@@ -645,9 +718,11 @@ export default function InvestmentsScreen() {
               </Text>
 
               {assetModalError ? (
-                <Text className="font-poppins text-brand-black text-xs mb-3">
-                  {assetModalError}
-                </Text>
+                <View className="mb-3 rounded-xl bg-red-50 border border-red-200 px-3 py-2">
+                  <Text className="font-poppins-medium text-red-600 text-xs">
+                    {assetModalError}
+                  </Text>
+                </View>
               ) : null}
 
               <View className="gap-3">
@@ -658,6 +733,8 @@ export default function InvestmentsScreen() {
                   <TextInput
                     value={name}
                     onChangeText={setName}
+                    onSubmitEditing={() => void handleSaveAsset()}
+                    returnKeyType="done"
                     placeholder="Ex.: Tesouro Selic, CDB 100% CDI, MXRF11..."
                     placeholderTextColor="#9CA3AF"
                     className="bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins text-brand-black text-sm"
@@ -931,6 +1008,19 @@ export default function InvestmentsScreen() {
           </View>
         </View>
       </Modal>
+      <ConfirmDialog
+        visible={deleteTarget !== null}
+        title="Excluir investimento?"
+        message={
+          deleteTarget
+            ? `Tem certeza que deseja excluir "${deleteTarget.name}" e todo o histórico de aportes/resgates deste ativo?`
+            : ''
+        }
+        confirmLabel="Excluir"
+        isLoading={isDeletingAsset}
+        onConfirm={() => void handleConfirmDeleteAsset()}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </SafeAreaView>
   );
 }

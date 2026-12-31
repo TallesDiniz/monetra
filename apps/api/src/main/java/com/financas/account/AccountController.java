@@ -63,6 +63,13 @@ public class AccountController {
         return accountService.archive(authenticatedUser.userId(), accountId);
     }
 
+    @PostMapping("/{accountId}/unarchive")
+    public AccountResponse unarchive(
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
+            @PathVariable Long accountId) {
+        return accountService.unarchive(authenticatedUser.userId(), accountId);
+    }
+
     @DeleteMapping("/{accountId}")
     public ResponseEntity<Void> delete(
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser,

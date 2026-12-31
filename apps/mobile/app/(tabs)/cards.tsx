@@ -39,6 +39,7 @@ import {
   SkeletonBlock,
 } from '../../components/AnimatedUi';
 import { BankBadge } from '../../components/BankBadge';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { DateField } from '../../components/DateField';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { accountsApi, creditCardsApi } from '../../services/api';
@@ -78,6 +79,9 @@ export default function CardsScreen() {
   const [selectedItem, setSelectedItem] = useState<InvoiceItemResponse | null>(null);
   const [itemError, setItemError] = useState<string | null>(null);
   const [deletingAction, setDeletingAction] = useState<
+    'purchase' | 'installment' | null
+  >(null);
+  const [pendingDeleteMode, setPendingDeleteMode] = useState<
     'purchase' | 'installment' | null
   >(null);
 
@@ -959,12 +963,14 @@ export default function CardsScreen() {
                 <TextInput
                   value={cardName}
                   onChangeText={setCardName}
+                  onSubmitEditing={() => void handleSaveCard()}
+                  returnKeyType="done"
                   placeholder="Ex.: Nubank, Inter..."
                   placeholderTextColor="#9CA3AF"
                   className="bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins text-brand-black text-sm"
                 />
                 {cardFormErrors.name ? (
-                  <Text className="font-poppins text-neutral-700 text-xs mt-1">
+                  <Text className="font-poppins text-red-600 text-xs mt-1">
                     {cardFormErrors.name}
                   </Text>
                 ) : null}
@@ -974,41 +980,75 @@ export default function CardsScreen() {
                 <Text className="font-poppins-medium text-brand-black text-xs mb-1.5">
                   Banco / Instituição
                 </Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 8 }}
-                >
-                  {CREDIT_CARD_BANKS.map((bank) => {
-                    const selected = bank.code === cardBankCode;
-                    return (
-                      <Pressable
-                        key={bank.code}
-                        onPress={() => setCardBankCode(bank.code)}
-                        className={
-                          selected
-                            ? 'flex-row items-center gap-1.5 rounded-full pl-1.5 pr-3 py-1.5 bg-brand-black border border-brand-black'
-                            : 'flex-row items-center gap-1.5 rounded-full pl-1.5 pr-3 py-1.5 bg-brand-surface border border-brand-border'
-                        }
-                      >
-                        <BankBadge
-                          bankCode={bank.code}
-                          size="sm"
-                          inverted={selected}
-                        />
-                        <Text
+                {isDesktop ? (
+                  <View className="flex-row flex-wrap gap-2">
+                    {CREDIT_CARD_BANKS.map((bank) => {
+                      const selected = bank.code === cardBankCode;
+                      return (
+                        <Pressable
+                          key={bank.code}
+                          onPress={() => setCardBankCode(bank.code)}
                           className={
                             selected
-                              ? 'font-poppins-medium text-white text-xs'
-                              : 'font-poppins text-brand-black text-xs'
+                              ? 'flex-row items-center gap-1.5 rounded-full pl-1.5 pr-3 py-1.5 bg-brand-black border border-brand-black'
+                              : 'flex-row items-center gap-1.5 rounded-full pl-1.5 pr-3 py-1.5 bg-brand-surface border border-brand-border'
                           }
                         >
-                          {bank.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
+                          <BankBadge
+                            bankCode={bank.code}
+                            size="sm"
+                            inverted={selected}
+                          />
+                          <Text
+                            className={
+                              selected
+                                ? 'font-poppins-medium text-white text-xs'
+                                : 'font-poppins text-brand-black text-xs'
+                            }
+                          >
+                            {bank.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ gap: 8 }}
+                  >
+                    {CREDIT_CARD_BANKS.map((bank) => {
+                      const selected = bank.code === cardBankCode;
+                      return (
+                        <Pressable
+                          key={bank.code}
+                          onPress={() => setCardBankCode(bank.code)}
+                          className={
+                            selected
+                              ? 'flex-row items-center gap-1.5 rounded-full pl-1.5 pr-3 py-1.5 bg-brand-black border border-brand-black'
+                              : 'flex-row items-center gap-1.5 rounded-full pl-1.5 pr-3 py-1.5 bg-brand-surface border border-brand-border'
+                          }
+                        >
+                          <BankBadge
+                            bankCode={bank.code}
+                            size="sm"
+                            inverted={selected}
+                          />
+                          <Text
+                            className={
+                              selected
+                                ? 'font-poppins-medium text-white text-xs'
+                                : 'font-poppins text-brand-black text-xs'
+                            }
+                          >
+                            {bank.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                )}
               </View>
 
               <View>
@@ -1018,11 +1058,13 @@ export default function CardsScreen() {
                 <TextInput
                   value={formatCurrency(cardLimitCents)}
                   onChangeText={(txt) => setCardLimitCents(extractDigitsToCents(txt))}
+                  onSubmitEditing={() => void handleSaveCard()}
+                  returnKeyType="done"
                   keyboardType="number-pad"
                   className="bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins-semibold text-brand-black text-sm"
                 />
                 {cardFormErrors.limitCents ? (
-                  <Text className="font-poppins text-neutral-700 text-xs mt-1">
+                  <Text className="font-poppins text-red-600 text-xs mt-1">
                     {cardFormErrors.limitCents}
                   </Text>
                 ) : null}
@@ -1036,12 +1078,14 @@ export default function CardsScreen() {
                   <TextInput
                     value={closingDayText}
                     onChangeText={setClosingDayText}
+                    onSubmitEditing={() => void handleSaveCard()}
+                    returnKeyType="done"
                     keyboardType="number-pad"
                     maxLength={2}
                     className="bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins text-brand-black text-sm"
                   />
                   {cardFormErrors.closingDay ? (
-                    <Text className="font-poppins text-neutral-700 text-xs mt-1">
+                    <Text className="font-poppins text-red-600 text-xs mt-1">
                       {cardFormErrors.closingDay}
                     </Text>
                   ) : null}
@@ -1054,12 +1098,14 @@ export default function CardsScreen() {
                   <TextInput
                     value={dueDayText}
                     onChangeText={setDueDayText}
+                    onSubmitEditing={() => void handleSaveCard()}
+                    returnKeyType="done"
                     keyboardType="number-pad"
                     maxLength={2}
                     className="bg-brand-surface border border-brand-border rounded-2xl px-4 py-3 font-poppins text-brand-black text-sm"
                   />
                   {cardFormErrors.dueDay ? (
-                    <Text className="font-poppins text-neutral-700 text-xs mt-1">
+                    <Text className="font-poppins text-red-600 text-xs mt-1">
                       {cardFormErrors.dueDay}
                     </Text>
                   ) : null}
@@ -1123,7 +1169,7 @@ export default function CardsScreen() {
               </Text>
 
               {itemError ? (
-                <Text className="font-poppins text-brand-black text-xs mb-4">
+                <Text className="font-poppins text-red-600 text-xs mb-4">
                   {itemError}
                 </Text>
               ) : null}
@@ -1140,7 +1186,7 @@ export default function CardsScreen() {
 
               {selectedItem.installmentCount > 1 ? (
                 <Pressable
-                  onPress={() => void handleDeleteSingleInstallment()}
+                  onPress={() => setPendingDeleteMode('installment')}
                   disabled={deletingAction !== null}
                   className="bg-brand-surface border border-brand-border rounded-full py-3.5 items-center mb-3 active:opacity-80"
                 >
@@ -1156,7 +1202,7 @@ export default function CardsScreen() {
               ) : null}
 
               <Pressable
-                onPress={() => void handleDeletePurchase()}
+                onPress={() => setPendingDeleteMode('purchase')}
                 disabled={deletingAction !== null}
                 className="bg-brand-surface border border-brand-border rounded-full py-3.5 items-center mb-3 active:opacity-80"
               >
@@ -1426,6 +1472,33 @@ export default function CardsScreen() {
           ) : null}
         </View>
       </Modal>
+      <ConfirmDialog
+        visible={pendingDeleteMode !== null && selectedItem !== null}
+        title={
+          pendingDeleteMode === 'installment'
+            ? 'Excluir somente esta parcela?'
+            : 'Excluir compra?'
+        }
+        message={
+          selectedItem
+            ? pendingDeleteMode === 'installment'
+              ? `A parcela ${selectedItem.installmentNumber}/${selectedItem.installmentCount} de "${selectedItem.description}" será removida desta fatura.`
+              : `Tem certeza que deseja excluir "${selectedItem.description}" da fatura? Esta ação não pode ser desfeita.`
+            : ''
+        }
+        confirmLabel="Excluir"
+        isLoading={deletingAction !== null}
+        onConfirm={() => {
+          const mode = pendingDeleteMode;
+          setPendingDeleteMode(null);
+          if (mode === 'installment') {
+            void handleDeleteSingleInstallment();
+          } else if (mode === 'purchase') {
+            void handleDeletePurchase();
+          }
+        }}
+        onCancel={() => setPendingDeleteMode(null)}
+      />
     </SafeAreaView>
   );
 }

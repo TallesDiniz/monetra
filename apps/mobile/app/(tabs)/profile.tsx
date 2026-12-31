@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 
 function getInitials(name: string | undefined): string {
   if (!name) {
@@ -21,6 +22,7 @@ function getInitials(name: string | undefined): string {
 export default function ProfileScreen() {
   const { user, signOut } = useAuth();
   const router = useRouter();
+  const { isDesktop } = useResponsiveLayout();
 
   const menuItems = [
     {
@@ -37,7 +39,7 @@ export default function ProfileScreen() {
     },
     {
       title: 'Segurança e senha',
-      subtitle: 'Trocar senha e encerrar sessões antigas',
+      subtitle: 'Alterar senha da conta',
       icon: 'lock-closed-outline' as const,
       onPress: () => router.push('/modals/change-password'),
     },
@@ -78,7 +80,12 @@ export default function ProfileScreen() {
             style={{ flex: 1, minHeight: 0 }}
             className="flex-1 min-h-0"
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: 120 }}
+            contentContainerStyle={{
+              paddingBottom: isDesktop ? 40 : 120,
+              maxWidth: isDesktop ? 640 : undefined,
+              width: '100%',
+              alignSelf: 'center',
+            }}
           >
             <View className="gap-3 mb-6">
               {menuItems.map((item) => (

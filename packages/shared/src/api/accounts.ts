@@ -19,6 +19,8 @@ export function createAccountsApi(client: ApiClient) {
       client.patch<AccountResponse>(`/api/v1/accounts/${accountId}`, payload),
     archive: (accountId: number) =>
       client.post<AccountResponse>(`/api/v1/accounts/${accountId}/archive`),
+    unarchive: (accountId: number) =>
+      client.post<AccountResponse>(`/api/v1/accounts/${accountId}/unarchive`),
     delete: (accountId: number) =>
       client.delete<void>(`/api/v1/accounts/${accountId}`),
   };

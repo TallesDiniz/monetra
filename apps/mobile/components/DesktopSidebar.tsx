@@ -70,12 +70,26 @@ const NAV_ITEMS: SidebarItem[] = [
   },
 ];
 
+function getInitials(name: string | undefined): string {
+  if (!name) {
+    return 'M';
+  }
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) {
+    return 'M';
+  }
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export function DesktopSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { user } = useAuth();
 
-  const initial = (user?.name?.trim().charAt(0) || 'M').toUpperCase();
+  const initial = getInitials(user?.name);
 
   return (
     <View
